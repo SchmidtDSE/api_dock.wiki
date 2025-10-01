@@ -1,1 +1,164 @@
-Welcome to the api_box wiki!
+# API Box Wiki
+
+Complete documentation for API Box - a powerful API gateway with routing, restrictions, and SQL database support.
+
+## Quick Links
+
+- [GitHub Repository](https://github.com/yourusername/api_box)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+
+## Documentation
+
+### Core Guides
+
+| Guide | Description |
+|-------|-------------|
+| [Configuration](Configuration) | Main and remote configuration structure |
+| [Routing and Restrictions](Routing-and-Restrictions) | Route patterns, restrictions, and custom mappings |
+| [SQL Database Support](SQL-Database-Support) | Query databases with DuckDB through REST endpoints |
+| [Versioning](Versioning) | Version remotes and databases independently |
+
+### Topics
+
+#### Routing
+- **[Routing and Restrictions](Routing-and-Restrictions)** - Complete routing guide
+  - Bracket notation: `{{}}` for URL vars, `[[]]` for config references
+  - Route patterns and variable placeholders
+  - Global and remote-specific restrictions
+  - Whitelist vs blacklist approaches
+  - Custom route mapping
+
+#### Databases
+- **[SQL Database Support](SQL-Database-Support)** - Query data through APIs
+  - DuckDB integration for Parquet files
+  - Cloud storage support (S3, GCS, HTTPS)
+  - SQL syntax with table and parameter references
+  - Named queries for reuse
+  - Complex JOINs and aggregations
+
+#### Configuration
+- **[Configuration](Configuration)** - Configuration structure and best practices
+  - Main configuration file
+  - Remote API configurations
+  - Database configurations
+  - Directory structure
+  - Environment-specific configs
+
+#### Versioning
+- **[Versioning](Versioning)** - Version management
+  - Subdirectory-based versioning
+  - Smart version sorting
+  - Version metadata endpoints
+  - Migration strategies
+  - Backward compatibility
+
+## Installation
+
+```bash
+# Using pixi
+pixi add api-box
+
+# Or with pip
+pip install api-box
+```
+
+## Quick Start
+
+```bash
+# Initialize configuration
+pixi run api-box init
+
+# Start API Box
+pixi run api-box start
+
+# View configuration
+pixi run api-box describe my_remote
+```
+
+## Common Tasks
+
+### Configure a Remote API
+
+```bash
+# Create remote config
+cat > api_box_config/remotes/my_api.yaml <<EOF
+name: my_api
+url: http://localhost:3000
+routes:
+  - users
+  - users/{{user_id}}
+  - posts
+EOF
+
+# Start API Box
+pixi run api-box start
+```
+
+### Setup SQL Database
+
+```bash
+# Create database config
+cat > api_box_config/databases/users.yaml <<EOF
+name: users
+tables:
+  users: s3://my-bucket/users.parquet
+
+routes:
+  - route: users
+    sql: SELECT * FROM [[users]]
+
+  - route: users/{{user_id}}
+    sql: SELECT * FROM [[users]] WHERE user_id = {{user_id}}
+EOF
+
+# Query database
+curl http://localhost:8000/users/users
+curl http://localhost:8000/users/users/123
+```
+
+### Add Route Restrictions
+
+```yaml
+# config.yaml - Global restrictions
+restricted:
+  - users/{{user_id}}/delete
+  - admin/{{}}
+
+# remotes/secure_api.yaml - Remote-specific
+routes:
+  - users           # Whitelist approach
+  - users/{{user_id}}
+  - health
+```
+
+## Architecture
+
+API Box acts as a unified gateway:
+
+```
+Client Request
+     ↓
+API Box (port 8000)
+     ├→ Remote APIs (HTTP proxy)
+     ├→ Databases (SQL queries)
+     └→ Version routing
+```
+
+## Use Cases
+
+- **API Aggregation** - Single endpoint for multiple backend services
+- **Security Layer** - Route restrictions and access control
+- **Legacy API Modernization** - Custom route mapping for old APIs
+- **Data APIs** - Query Parquet files through REST endpoints
+- **Testing** - Mock APIs with configurable responses
+- **Version Management** - Handle multiple API versions
+
+## Support
+
+- **Issues**: [GitHub Issues](https://github.com/yourusername/api_box/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/yourusername/api_box/discussions)
+
+## License
+
+CC-BY-4.0
