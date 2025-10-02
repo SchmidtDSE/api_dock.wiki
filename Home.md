@@ -4,7 +4,7 @@ Complete documentation for API Box - a powerful API gateway with routing, restri
 
 ## Quick Links
 
-- [GitHub Repository](https://github.com/yourusername/api_box)
+- [Main README](https://github.com/yourusername/api_box) - Quick start and overview
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 
@@ -48,18 +48,20 @@ Complete documentation for API Box - a powerful API gateway with routing, restri
 #### Versioning
 - **[Versioning](Versioning)** - Version management
   - Subdirectory-based versioning
-  - Smart version sorting
+  - Smart version sorting (float-first, string fallback)
+  - `/latest/` endpoint for highest version
   - Version metadata endpoints
   - Migration strategies
-  - Backward compatibility
 
 ## Installation
 
+Using pixi (recommended):
 ```bash
-# Using pixi
 pixi add api-box
+```
 
-# Or with pip
+Using pip:
+```bash
 pip install api-box
 ```
 
@@ -67,13 +69,13 @@ pip install api-box
 
 ```bash
 # Initialize configuration
-pixi run api-box init
+api-box init
 
 # Start API Box
-pixi run api-box start
+api-box start
 
 # View configuration
-pixi run api-box describe my_remote
+api-box describe my_remote
 ```
 
 ## Common Tasks
@@ -92,7 +94,7 @@ routes:
 EOF
 
 # Start API Box
-pixi run api-box start
+api-box start
 ```
 
 ### Setup SQL Database
@@ -125,9 +127,9 @@ restricted:
   - users/{{user_id}}/delete
   - admin/{{}}
 
-# remotes/secure_api.yaml - Remote-specific
+# remotes/secure_api.yaml - Whitelist approach
 routes:
-  - users           # Whitelist approach
+  - users
   - users/{{user_id}}
   - health
 ```
@@ -152,7 +154,7 @@ API Box (port 8000)
 - **Legacy API Modernization** - Custom route mapping for old APIs
 - **Data APIs** - Query Parquet files through REST endpoints
 - **Testing** - Mock APIs with configurable responses
-- **Version Management** - Handle multiple API versions
+- **Version Management** - Handle multiple API versions seamlessly
 
 ## Support
 

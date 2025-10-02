@@ -68,30 +68,40 @@ curl http://localhost:8000/simple_db/users
 
 ## Version Sorting
 
-API Box automatically determines the "latest" version using smart sorting:
+API Box automatically determines the "latest" version using smart sorting with a **float-first** strategy:
 
-### Numeric Versions
+### How It Works
+
+1. **Try float parsing first**: Attempt to parse all versions as floats
+2. **If all parse successfully**: Sort numerically (highest first)
+3. **If any fail to parse**: Fall back to string sorting (reverse alphabetical)
+
+### Numeric Versions (Float Parsing)
 
 ```
 Versions: [0.1, 0.2, 1.0, 1.2, 2.0]
-Latest: 2.0
+Latest: 2.0  # Correct numerical ordering
 ```
 
-Float parsing ensures correct numerical ordering.
+Float parsing ensures `1.2` > `1.0` > `0.2` > `0.1`.
 
-### String Versions
+### String Versions (Fallback)
 
 ```
 Versions: [v1, v2, v10, v11]
-Latest: v11  # Not v2 (string sort)
+Latest: v2  # String sort (reverse alphabetical)
 ```
 
-### Mixed (Numeric Priority)
+Note: String sorting can have unexpected results (`v2` > `v11` alphabetically).
+
+### Mixed Versions (Float First)
 
 ```
 Versions: [0.1, 0.2, v1, v2]
-Latest: 0.2  # Numeric versions prioritized
+Latest: v2  # Can't parse "v1" as float, use string sort
 ```
+
+When versions can't all be parsed as floats, the entire set uses string sorting.
 
 ## Version Configuration Files
 
@@ -278,3 +288,4 @@ curl http://localhost:8000/my_api  # Check version list
 - [Routing and Restrictions](Routing-and-Restrictions) - Route configuration
 - [SQL Database Support](SQL-Database-Support) - Database queries
 - [Configuration](Configuration) - Main configuration structure
+- [Main README](https://github.com/yourusername/api_box) - Quick start guide
