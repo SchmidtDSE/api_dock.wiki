@@ -24,7 +24,7 @@ description: User management database
 tables:
   users: s3://my-bucket/data/users.parquet
   permissions: https://example.com/data/permissions.parquet
-  posts: tables/posts.parquet
+  posts: databases/posts.parquet
 
 routes:
   - route: users
@@ -70,7 +70,7 @@ tables:
 
 ```yaml
 tables:
-  local_users: tables/users.parquet
+  local_users: databases/users.parquet
   dev_data: /absolute/path/to/data.parquet
 ```
 
@@ -195,7 +195,7 @@ tables:
   users: s3://blog-data/users.parquet
   posts: s3://blog-data/posts.parquet
   comments: s3://blog-data/comments.parquet
-  tags: tables/tags.parquet
+  tags: databases/tags.parquet
 
 queries:
   # Reusable query components

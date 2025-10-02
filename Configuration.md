@@ -139,7 +139,7 @@ description: User data warehouse
 
 tables:
   users: s3://my-bucket/users.parquet
-  permissions: tables/permissions.parquet
+  permissions: databases/permissions.parquet
 
 routes:
   - route: users
@@ -189,9 +189,15 @@ my_project/
 │       └── analytics_db/     # Versioned database
 │           ├── 0.1.yaml
 │           └── 1.0.yaml
-├── tables/                   # Local Parquet files
-│   ├── users.parquet
-│   └── permissions.parquet
+├── databases/                # Local Parquet files (generated from toy_api)
+│   ├── test_db/
+│   │   ├── users.parquet
+│   │   └── permissions.parquet
+│   └── versioned_db/
+│       └── 1.2/
+│           ├── users.parquet
+│           ├── posts.parquet
+│           └── user_permissions.parquet
 └── ...
 ```
 
