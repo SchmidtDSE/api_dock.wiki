@@ -306,4 +306,4 @@ API Box uses DuckDB which supports:
 - [Routing and Restrictions](Routing-and-Restrictions) - Route configuration
 - [Versioning](Versioning) - Versioned database configs
 - [Configuration](Configuration) - Main configuration setup
-- [Main README](https://github.com/yourusername/api_box) - Quick start guide
+- [Main README](https://github.com/yourusername/api_dock) - Quick start guide

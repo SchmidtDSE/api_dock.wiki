@@ -288,4 +288,4 @@ curl http://localhost:8000/my_api  # Check version list
 - [Routing and Restrictions](Routing-and-Restrictions) - Route configuration
 - [SQL Database Support](SQL-Database-Support) - Database queries
 - [Configuration](Configuration) - Main configuration structure
-- [Main README](https://github.com/yourusername/api_box) - Quick start guide
+- [Main README](https://github.com/yourusername/api_dock) - Quick start guide

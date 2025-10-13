@@ -6,9 +6,9 @@ Complete guide to API Box configuration structure.
 
 API Box searches for configurations in this order:
 
-1. **Project directory**: `api_box_config/config.yaml`
+1. **Project directory**: `api_dock_config/config.yaml`
 2. **Current directory**: `config/config.yaml`
-3. **Package defaults**: `api_box/config/config.yaml`
+3. **Package defaults**: `api_dock/config/config.yaml`
 
 ## Main Configuration
 
@@ -176,7 +176,7 @@ Recommended project structure:
 
 ```
 my_project/
-├── api_box_config/
+├── api_dock_config/
 │   ├── config.yaml           # Main configuration
 │   ├── remotes/              # Remote API configs
 │   │   ├── service1.yaml
@@ -211,7 +211,7 @@ pixi run api-box init
 
 This creates:
 ```
-api_box_config/
+api_dock_config/
 ├── config.yaml
 ├── remotes/
 └── databases/
@@ -234,7 +234,7 @@ pixi run api-box start --config prod_config/config.yaml
 
 ## Best Practices
 
-1. **Version control configs** - Commit `api_box_config/` to git
+1. **Version control configs** - Commit `api_dock_config/` to git
 2. **Separate environments** - Use different config directories
 3. **Document restrictions** - Comment why routes are restricted
 4. **Use versioning** - Version APIs and databases independently
@@ -257,4 +257,4 @@ pixi run api-box describe user_db
 - [Routing and Restrictions](Routing-and-Restrictions) - Route configuration
 - [SQL Database Support](SQL-Database-Support) - Database configuration
 - [Versioning](Versioning) - Versioned configurations
-- [Main README](https://github.com/yourusername/api_box) - Quick start guide
+- [Main README](https://github.com/yourusername/api_dock) - Quick start guide

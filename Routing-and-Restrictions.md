@@ -243,4 +243,4 @@ curl http://localhost:8000/allowed_only/admin/dashboard
 - [SQL Database Support](SQL-Database-Support) - Database routing and SQL syntax
 - [Versioning](Versioning) - Version-specific routing
 - [Configuration](Configuration) - Main and remote configuration
-- [Main README](https://github.com/yourusername/api_box) - Quick start guide
+- [Main README](https://github.com/yourusername/api_dock) - Quick start guide

@@ -4,7 +4,7 @@ Complete documentation for API Box - a powerful API gateway with routing, restri
 
 ## Quick Links
 
-- [Main README](https://github.com/yourusername/api_box) - Quick start and overview
+- [Main README](https://github.com/yourusername/api_dock) - Quick start and overview
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 
@@ -84,7 +84,7 @@ api-box describe my_remote
 
 ```bash
 # Create remote config
-cat > api_box_config/remotes/my_api.yaml <<EOF
+cat > api_dock_config/remotes/my_api.yaml <<EOF
 name: my_api
 url: http://localhost:3000
 routes:
@@ -101,7 +101,7 @@ api-box start
 
 ```bash
 # Create database config
-cat > api_box_config/databases/users.yaml <<EOF
+cat > api_dock_config/databases/users.yaml <<EOF
 name: users
 tables:
   users: s3://my-bucket/users.parquet
@@ -158,8 +158,8 @@ API Box (port 8000)
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/api_box/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/api_box/discussions)
+- **Issues**: [GitHub Issues](https://github.com/yourusername/api_dock/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/yourusername/api_dock/discussions)
 
 ## License
 
