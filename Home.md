@@ -163,4 +163,4 @@ API Box (port 8000)
 
 ## License
 
-CC-BY-4.0
+BSD 3-Clause
