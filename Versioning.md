@@ -1,6 +1,6 @@
 # Versioning
 
-API Box supports versioning for both remote APIs and databases through subdirectory-based configuration.
+API Dock supports versioning for both remote APIs and databases through subdirectory-based configuration.
 
 ## Overview
 
@@ -68,7 +68,7 @@ curl http://localhost:8000/simple_db/users
 
 ## Version Sorting
 
-API Box automatically determines the "latest" version using smart sorting with a **float-first** strategy:
+API Dock automatically determines the "latest" version using smart sorting with a **float-first** strategy:
 
 ### How It Works
 

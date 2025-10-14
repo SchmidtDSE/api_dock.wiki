@@ -1,10 +1,10 @@
 # Routing and Restrictions
 
-Complete guide to API Box routing syntax and route restrictions.
+Complete guide to API Dock routing syntax and route restrictions.
 
 ## Bracket Notation
 
-API Box uses two types of double-bracket notation with distinct purposes:
+API Dock uses two types of double-bracket notation with distinct purposes:
 
 - **`{{variable}}`** - Route URL variables (path parameters in REST endpoints)
   - Example: `users/{{user_id}}` matches `/users/123`

@@ -1,10 +1,10 @@
 # SQL Database Support
 
-Complete guide to querying databases through API Box using DuckDB.
+Complete guide to querying databases through API Dock using DuckDB.
 
 ## Overview
 
-API Box supports SQL queries against Parquet files and other data sources using DuckDB. Define databases in your configuration and query them through REST endpoints.
+API Dock supports SQL queries against Parquet files and other data sources using DuckDB. Define databases in your configuration and query them through REST endpoints.
 
 ## Database Configuration
 
@@ -42,7 +42,7 @@ routes:
 
 ## Cloud Storage Support
 
-API Box supports multiple storage backends:
+API Dock supports multiple storage backends:
 
 ### Amazon S3
 
@@ -253,7 +253,7 @@ routes:
 Use the `describe` command to see SQL with expanded table references:
 
 ```bash
-pixi run api-box describe blog_database
+pixi run api-dock describe blog_database
 ```
 
 Output shows:
@@ -287,7 +287,7 @@ curl http://localhost:8000/blog_database/posts/456/comments
 
 ## DuckDB Features
 
-API Box uses DuckDB which supports:
+API Dock uses DuckDB which supports:
 
 - **Full SQL standard** - Complex queries, CTEs, window functions
 - **Parquet optimization** - Predicate pushdown, column pruning

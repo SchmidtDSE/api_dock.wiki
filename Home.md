@@ -1,6 +1,6 @@
-# API Box Wiki
+# API Dock Wiki
 
-Complete documentation for API Box - a powerful API gateway with routing, restrictions, and SQL database support.
+Complete documentation for API Dock - a powerful API gateway with routing, restrictions, and SQL database support.
 
 ## Quick Links
 
@@ -57,25 +57,25 @@ Complete documentation for API Box - a powerful API gateway with routing, restri
 
 Using pixi (recommended):
 ```bash
-pixi add api-box
+pixi add api-dock
 ```
 
 Using pip:
 ```bash
-pip install api-box
+pip install api-dock
 ```
 
 ## Quick Start
 
 ```bash
 # Initialize configuration
-api-box init
+api-dock init
 
-# Start API Box
-api-box start
+# Start API Dock
+api-dock start
 
 # View configuration
-api-box describe my_remote
+api-dock describe my_remote
 ```
 
 ## Common Tasks
@@ -93,8 +93,8 @@ routes:
   - posts
 EOF
 
-# Start API Box
-api-box start
+# Start API Dock
+api-dock start
 ```
 
 ### Setup SQL Database
@@ -136,12 +136,12 @@ routes:
 
 ## Architecture
 
-API Box acts as a unified gateway:
+API Dock acts as a unified gateway:
 
 ```
 Client Request
      ↓
-API Box (port 8000)
+API Dock (port 8000)
      ├→ Remote APIs (HTTP proxy)
      ├→ Databases (SQL queries)
      └→ Version routing

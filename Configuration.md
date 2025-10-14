@@ -1,10 +1,10 @@
 # Configuration
 
-Complete guide to API Box configuration structure.
+Complete guide to API Dock configuration structure.
 
 ## Configuration Discovery
 
-API Box searches for configurations in this order:
+API Dock searches for configurations in this order:
 
 1. **Project directory**: `api_dock_config/config.yaml`
 2. **Current directory**: `config/config.yaml`
@@ -206,7 +206,7 @@ my_project/
 Create configuration directory:
 
 ```bash
-pixi run api-box init
+pixi run api-dock init
 ```
 
 This creates:
@@ -223,13 +223,13 @@ Use different config directories per environment:
 
 ```bash
 # Development
-pixi run api-box start --config dev_config/config.yaml
+pixi run api-dock start --config dev_config/config.yaml
 
 # Staging
-pixi run api-box start --config staging_config/config.yaml
+pixi run api-dock start --config staging_config/config.yaml
 
 # Production
-pixi run api-box start --config prod_config/config.yaml
+pixi run api-dock start --config prod_config/config.yaml
 ```
 
 ## Best Practices
@@ -246,10 +246,10 @@ Describe configuration to see expanded values:
 
 ```bash
 # View remote configuration
-pixi run api-box describe service1
+pixi run api-dock describe service1
 
 # View database configuration
-pixi run api-box describe user_db
+pixi run api-dock describe user_db
 ```
 
 ## See Also
