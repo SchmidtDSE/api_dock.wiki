@@ -1,0 +1,167 @@
+# Authentication and Cookies
+
+This page covers the `cookies` setting (forwarding client cookies and injecting server-side ones), token authentication for database routes, and the encryption commands for storing tokens in config.
+
+```yaml
+# api_dock_config/databases/secure_data.yaml
+name: secure_data
+authentication:
+  key: api_token                  # cookie that carries the token
+  values: ["Z0FBQUFB...", "Z0FBQUFC..."]   # encrypted with `api-dock encrypt`
+tables:
+  data: s3://private-bucket/data.parquet
+routes:
+  - route: data
+    sql: SELECT * FROM [[data]]
+```
+
+A request to `/secure_data/data` succeeds only if its `api_token` cookie decrypts to one of the listed values.
+
+> **Scope.** Authentication is checked on **database routes only**. Remote proxy routes never check `authentication`. To protect a remote, put API Dock behind something that enforces auth, or rely on the upstream's own auth.
+
+## Where settings apply
+
+| Setting in... | Database routes | Remote routes |
+|---|---|---|
+| database file | yes | no |
+| remote file | no | yes (`cookies` only, since `authentication` is ignored on remotes) |
+| main `config.yaml` | yes, unless the database file sets its own | **no**: remotes don't inherit `cookies` or `authentication` |
+
+Inheritance is all-or-nothing per key: a database file that sets `cookies` or `authentication` replaces the main config's value entirely.
+
+## The `cookies` setting
+
+| Value | Client cookies used | Injected cookies |
+|---|---|---|
+| not set | none (only the `authentication.key` cookie, if any) | none |
+| `false` | none (only the `authentication.key` cookie) | none |
+| `true` | all | none |
+| list | names listed as strings, plus the `authentication.key` cookie | dict entries in the list |
+
+```yaml
+cookies:
+  - session_id                          # forward this client cookie
+  - key: __Secure-authjs.session-token  # inject this cookie
+    value: "env:UPSTREAM_SESSION_TOKEN"
+```
+
+### Injected cookie forms
+
+| Entry | Value sent |
+|---|---|
+| `{key: NAME, value: "literal"}` | the literal string |
+| `{key: NAME, value: "env:MY_VAR"}` | environment variable `MY_VAR`, read on each request; `""` if unset |
+| `{key: MY_VAR}` | shorthand for `{key: MY_VAR, value: "env:MY_VAR"}` (cookie name = variable name) |
+
+If an injected cookie has the same name as a forwarded client cookie, the injected value wins.
+
+### Database routes
+
+For database routes the filtered set (forwarded plus injected) is what SQL templates can use as `{{cookies.<name>}}`, and it's where authentication looks for its token. A cookie that isn't listed (and isn't the auth key) isn't available to SQL. Values are bound parameters, like other request values. See [Query Parameters](Query-Parameters).
+
+```yaml
+cookies: [user_id]
+routes:
+  - route: my-activity
+    sql: SELECT * FROM [[activity]] WHERE user_id = {{cookies.user_id}}
+```
+
+### Remote routes: how the `Cookie` header behaves
+
+Remote requests forward every client header except `Host` and hop-by-hop headers (see [Routing and Restrictions](Routing-and-Restrictions#how-a-request-is-forwarded)), and that includes the raw `Cookie` header. The cookie set built from `cookies:` is only added when the request has **no** `Cookie` header. In practice, today:
+
+| Client request | Upstream receives |
+|---|---|
+| has any cookies | the client's `Cookie` header unchanged: **all** of its cookies. The `cookies:` list and injected cookies have no effect |
+| has no cookies | the cookies from `cookies:`, which means just the injected ones (no client cookies to forward) |
+
+So injection on a remote works for clients that send no cookies (server-to-server calls, scripts, `curl`). A browser that holds any cookie for your API's domain replaces the injected cookie. Don't rely on `cookies:` to keep client cookies away from an upstream.
+
+## Authentication (database routes)
+
+```yaml
+authentication:
+  key: auth_token        # name of the cookie holding the token (required)
+  value: "Z0FBQUFB..."   # exactly one source key (see table below)
+  encrypted: true        # default: true
+  encryption:            # optional: how to decrypt (default: local key file)
+    method: local_key
+    key_file: .api_dock_key
+  failed_response:       # optional
+    status: 403
+    message: Valid token required
+```
+
+On each request to the database (including its root listing), API Dock reads the `key` cookie and compares it with the configured values:
+
+- Missing or wrong token: the response status is `failed_response.status` (default `401`). The body is the whole `failed_response` mapping as JSON (`{"status": 403, "message": "..."}`), or `{"error": "Authentication failed"}` when it isn't set.
+- A provider or decryption error (bad key, unreachable secret store, invalid config) returns `500 {"error": "Authentication error"}`.
+
+**`encrypted` defaults to `true`.** A plain-text `value`, `values` or file must set `encrypted: false`. Otherwise API Dock tries to decrypt it and every request returns `500`.
+
+### Token sources
+
+Use exactly one of these keys. Two source keys in the same config is an error.
+
+| Key(s) | Source | Notes |
+|---|---|---|
+| `value` | one token | decrypted if `encrypted` |
+| `values` | list of tokens | items may be strings or `{value: ..., encrypted: false}` to override per item |
+| `filepath` | text file, one token per line | blank lines and `#` comments skipped; decrypted if `encrypted` |
+| `aws_secret_name` (+ `aws_region`, default `us-west-2`) | AWS Secrets Manager | secret may be plain text, a JSON string, a JSON list, or a JSON object (its values are the tokens). `encrypted` is ignored |
+| `aws_key_id` + `aws_tokens` (+ `aws_region`, default `us-west-2`) | list of AWS KMS ciphertexts | each item is decrypted with KMS |
+| `gcp_project_id` + `gcp_secret_name` (+ `gcp_version`, default `latest`) | GCP Secret Manager | same formats as AWS Secrets Manager. Needs `pip install google-cloud-secret-manager` |
+
+Things to know:
+
+- The provider is created **on every request**. Secret-manager lookups and KMS decryption happen per request, and `refresh_interval` doesn't cache across requests. The cloud credentials also need list permission (`secretsmanager:ListSecrets`, `kms:ListKeys`, or GCP secret listing), because the provider checks access when it is created.
+- `aws_tokens_file` is currently rejected: combined with the `aws_key_id` it requires, it counts as two source keys. Use `aws_tokens`, or `values` with `encryption: {method: aws_kms, ...}`.
+- `boto3` and `cryptography` are installed with API Dock. The GCP client isn't.
+
+### Decrypting values: `encryption`
+
+`encryption` (inside `authentication`) says how `value`, `values` and `filepath` tokens are decrypted:
+
+| `method` | Other keys | Key comes from |
+|---|---|---|
+| `local_key` (default) | `key_file` (default `.api_dock_key`) | the key file, or if that file doesn't exist, the `API_DOCK_ENCRYPTION_KEY` environment variable |
+| `env_key` | `key_env` (default `API_DOCK_ENCRYPTION_KEY`) | that environment variable |
+| `aws_kms` | `key_id`, `region` (default `us-east-1`) | AWS KMS |
+| `gcp_secrets` | `project_id` | the configured value is treated as a secret **name** and its latest version is fetched |
+
+Relative `key_file` paths are resolved from the server's working directory. In a container, setting `API_DOCK_ENCRYPTION_KEY` is usually simpler than shipping a key file.
+
+## Encryption commands
+
+```bash
+api-dock generate-key                    # writes .api_dock_key (mode 600); --output PATH, --force
+api-dock encrypt "secret123"             # prints: Encrypted value: Z0FBQUFB...
+api-dock decrypt "Z0FBQUFB..."           # prints: Decrypted value: secret123
+```
+
+`encrypt` and `decrypt` take the same options:
+
+| Option | Default | Used by |
+|---|---|---|
+| `--method`, `-m` | `local_key` | `local_key`, `env_key`, `aws_kms` |
+| `--key-file` | `.api_dock_key` | `local_key` |
+| `--key-env` | `API_DOCK_ENCRYPTION_KEY` | `env_key` |
+| `--key-id` | none (required) | `aws_kms` |
+| `--region` | `us-east-1` | `aws_kms` |
+
+Paste the printed value into the config. With KMS, decryption uses the region in your config (`aws_region` for `aws_tokens` defaults to `us-west-2`, while `encryption.region` defaults to `us-east-1`). Keep it the same as the region you encrypted with.
+
+Example with a key from the environment:
+
+```bash
+api-dock generate-key --output /tmp/dock.key
+export API_DOCK_ENCRYPTION_KEY=$(cat /tmp/dock.key)
+api-dock encrypt --method env_key "secret123"
+```
+
+```yaml
+authentication:
+  key: auth_token
+  value: "Z0FBQUFB..."
+  encryption: {method: env_key}
+```
