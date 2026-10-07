@@ -17,6 +17,7 @@ Complete documentation for API Dock - a powerful API gateway with routing, restr
 | [Configuration](Configuration) | Main and remote configuration structure |
 | [Routing and Restrictions](Routing-and-Restrictions) | Route patterns, restrictions, and custom mappings |
 | [SQL Database Support](SQL-Database-Support) | Query databases with DuckDB through REST endpoints |
+| [PostgreSQL](PostgreSQL) | Serve PostgreSQL tables, natively or mixed with files |
 | [Versioning](Versioning) | Version remotes and databases independently |
 
 ### Topics
