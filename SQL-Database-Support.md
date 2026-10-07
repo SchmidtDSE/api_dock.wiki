@@ -1,309 +1,262 @@
 # SQL Database Support
 
-Complete guide to querying databases through API Dock using DuckDB.
-
-## Overview
-
-API Dock supports SQL queries against Parquet files and other data sources using DuckDB. Define databases in your configuration and query them through REST endpoints.
-
-## Database Configuration
-
-Database configurations are stored in `config/databases/` directory. Each database defines:
-
-- **tables**: Mapping of table names to file paths (supports S3, GCS, HTTPS, local paths)
-- **queries**: Named SQL queries for reuse
-- **routes**: REST endpoints mapped to SQL queries
-
-### Basic Example
+A database config maps URL routes to SQL queries. API Dock runs each query with [DuckDB](https://duckdb.org/) over files (local disk, S3, GCS, Azure, HTTP(S)) or on [PostgreSQL](PostgreSQL), and returns the rows as JSON.
 
 ```yaml
-# databases/db_example.yaml
-name: user_database
-description: User management database
+# api_dock_config/config.yaml
+databases:
+  - users_db
+```
+
+```yaml
+# api_dock_config/databases/users_db.yaml
+name: users_db
+description: User records
 
 tables:
-  users: s3://my-bucket/data/users.parquet
-  permissions: https://example.com/data/permissions.parquet
-  posts: databases/posts.parquet
+  users: s3://my-bucket/users.parquet
+  permissions: s3://my-bucket/permissions.parquet
 
 routes:
   - route: users
     sql: SELECT [[users]].* FROM [[users]]
 
   - route: users/{{user_id}}
-    sql: SELECT [[users]].* FROM [[users]] WHERE user_id = {{user_id}}
-
-  - route: users/{{user_id}}/permissions
-    sql: |
-      SELECT [[permissions]].*
-      FROM [[permissions]]
-      WHERE [[permissions]].user_id = {{user_id}}
+    sql: SELECT [[users]].* FROM [[users]] WHERE [[users]].user_id = {{user_id}}
 ```
 
-## Cloud Storage Support
-
-API Dock supports multiple storage backends:
-
-### Amazon S3
-
-```yaml
-tables:
-  users: s3://my-bucket/data/users.parquet
-  logs: s3://logs-bucket/app/*.parquet  # Glob patterns supported
-```
-
-### Google Cloud Storage
-
-```yaml
-tables:
-  analytics: gcs://my-bucket/analytics/data.parquet
-```
-
-### HTTPS URLs
-
-```yaml
-tables:
-  public_data: https://data.example.com/dataset.parquet
-```
-
-### Local Files
-
-```yaml
-tables:
-  local_users: databases/users.parquet
-  dev_data: /absolute/path/to/data.parquet
-```
-
-## SQL Syntax
-
-### Table References: `[[table_name]]`
-
-Use double square brackets to reference tables defined in the `tables` section:
+`GET /users_db/users/42` runs
 
 ```sql
-SELECT [[users]].* FROM [[users]]
+SELECT users.* FROM 's3://my-bucket/users.parquet' AS users WHERE users.user_id = ?   -- ? = '42'
 ```
 
-This automatically expands to:
+and returns `[{"user_id": 42, "name": "...", ...}]`.
 
-```sql
-SELECT users.* FROM 's3://my-bucket/users.parquet' AS users
-```
+## Config files
 
-### Path Parameters: `{{param_name}}`
+List each database under `databases:` in the main config. API Dock reads its config from the `databases/` folder next to the main config file:
 
-Use double curly braces for route parameters:
+| Layout | URL |
+|---|---|
+| `databases/<name>.yaml` | `/<name>/<route>` |
+| `databases/<name>/<version>.yaml` (one file per version) | `/<name>/<version>/<route>`, and `/<name>/latest/<route>` |
+
+See [Versioning](Versioning) for how versions and `latest` work. A database/version can also be defined inline in the shared `databases/config.yaml` (`slugs`); see [Shared Database Config](Shared-Database-Config).
+
+### Keys
+
+| Key | Required | Description |
+|---|---|---|
+| `name` | no | The database's name, for people reading the config. The URL uses the name listed in the main config. |
+| `description`, `authors` | no | Descriptive metadata. |
+| `schema` | no | A shared schema (from `databases/config.yaml`) that unqualified `[[table]]` references fall back to. See [Shared Database Config](Shared-Database-Config). |
+| `tables` | no* | Table definitions: `name: <definition>`. |
+| `queries` | no | Named SQL queries, referenced as `[[query_name]]`. |
+| `routes` | yes | List of routes, each with `route` and `sql` (and optional `query_params`). |
+| `query_params` | no | Query params applied to every route in this file. See [Query Parameters](Query-Parameters). |
+
+\* Tables can also come from the shared config (global tables and schemas), so a version file may have no `tables` of its own.
+
+Database configs also take the `cookies` and `authentication` settings described in [Authentication and Cookies](Authentication-and-Cookies).
+
+## Tables
+
+A table definition is a URI string, or a mapping with `uri` (or `path`) plus storage settings:
 
 ```yaml
-route: users/{{user_id}}
-sql: SELECT [[users]].* FROM [[users]] WHERE user_id = {{user_id}}
+tables:
+  users: s3://my-bucket/users.parquet                   # S3
+  events: s3://my-bucket/events/**/*.parquet            # glob over many files
+  permissions: gs://my-bucket/permissions.parquet       # Google Cloud Storage
+  posts: az://my-container/posts.parquet                # Azure
+  regions: https://example.org/data/regions.parquet     # HTTP(S)
+  local_data: data/local_data.parquet                   # local file
+
+  audit_log:
+    uri: s3://my-private-bucket/audit.parquet
+    region: us-east-1
+    public: false
 ```
 
-When accessing `/db_example/users/123`, `{{user_id}}` is replaced with `'123'` (SQL-escaped).
+The storage backend comes from the URI prefix: `s3://` (or `s3a://`), `gs://`, `az://` (or `azure://`), `http://`/`https://`, and anything else is a local path (resolved by DuckDB, relative to the directory API Dock runs in).
 
-### Named Queries: `[[query_name]]`
+**File formats.** Parquet is the tested format. The URI is handed to DuckDB as `'<uri>'`, so DuckDB picks the reader from the file extension: `.csv` and `.json` files also work.
 
-Reference named queries from the `queries` section:
+### Storage settings
+
+| Key | Backend | Meaning |
+|---|---|---|
+| `region` | S3 | AWS region. Defaults to `AWS_DEFAULT_REGION` or `AWS_REGION`; without one, DuckDB detects it (which can cause redirects). |
+| `public` | S3 | `true`: try anonymous access first, then fall back to the AWS credential chain. |
+| `public` | GCS | `true`: read without credentials. |
+| `service_account` | GCS | Path to a service account JSON file (overrides `GOOGLE_APPLICATION_CREDENTIALS`). |
+| `key_id`, `secret` | GCS | HMAC key pair. Without them, the GCS credential chain is used. |
+| `endpoint` | GCS | Custom endpoint, used with `key_id`/`secret`. |
+| `bearer_token` | HTTP(S) | Sent as `Authorization: Bearer <token>`. |
+| `auth_headers` | HTTP(S) | Mapping of extra request headers. |
+| `cookies` | HTTP(S) | Mapping sent as a `Cookie` header. |
+
+Without settings, S3 uses the AWS credential chain (environment variables, `~/.aws` files, IAM roles, SSO) and Azure uses the Azure credential chain (for example `AZURE_STORAGE_CONNECTION_STRING`).
+
+Each request sets up storage access for the version's `tables` plus any shared tables the query references. S3 `region` and `public` can differ from table to table (each such table gets its own path-scoped secret). GCS and HTTP settings are merged into one set per backend, so tables on the same backend should use the same credentials.
+
+Default settings for every table (for example one `region` for all) go in the shared config's `meta`; see [Shared Database Config](Shared-Database-Config).
+
+### PostgreSQL tables
+
+A mapping with `connection` and `table` (instead of `uri`) is a PostgreSQL table:
+
+```yaml
+tables:
+  recordings: {connection: core, table: public.recordings}
+```
+
+Connections are defined in the shared `databases/config.yaml`. See [PostgreSQL](PostgreSQL) for connections, which engine runs a route, and SQL differences.
+
+## Table references: `[[table]]`
+
+Write `[[name]]` to refer to a table. How it expands depends on where it is:
+
+| Reference | After `FROM` / `JOIN` | Anywhere else |
+|---|---|---|
+| `[[users]]` | `'s3://my-bucket/users.parquet' AS users` | `users` |
+| `[[schema.table]]` (shared schema) | `schema.table` | `table` |
+| `[[*.table]]`, `[[group.table]]` (union) | a `UNION ALL BY NAME` subquery | not allowed |
+
+Rules:
+
+- **Don't add an alias after an unqualified reference.** `FROM [[users]]` already ends in `AS users`, so `FROM [[users]] u` is invalid SQL. Refer to the table as `users` (or `[[users]]`).
+- A qualified `[[schema.table]]` has no alias, so you may add one: `FROM [[birdnet_2p4.detections]] d`.
+- A union reference must be given an alias: `FROM [[*.detections]] detections`. See [Cross-Schema Queries](Cross-Schema-Queries).
+- A reference counts as "after `FROM` / `JOIN`" when the word `FROM` or `JOIN` appears in the 20 characters before it. In a short clause such as `FROM [[a]] JOIN [[b]] ON [[a]].id = [[b]].id`, the `[[a]]` after `ON` is also expanded as a table source and the query fails. Outside `FROM`/`JOIN` the reference only becomes the table name anyway, so write the name directly there: `FROM [[a]] JOIN [[b]] ON a.id = b.id`.
+
+An unqualified name is looked up first in the version's `tables`, then in its `schema`, then in the shared global tables. See [Shared Database Config](Shared-Database-Config).
+
+## Named queries: `[[query]]`
+
+Put long SQL in `queries` and use `[[query_name]]` as a route's whole `sql`:
 
 ```yaml
 queries:
-  get_permissions: |
-    SELECT p.*
-    FROM [[permissions]] p
-    WHERE p.user_id = {{user_id}}
+  user_permissions: |
+    SELECT users.user_id, users.name, permissions.permission_name
+    FROM [[users]]
+    JOIN [[permissions]] ON users.user_id = permissions.user_id
+    WHERE users.user_id = {{user_id}}
 
 routes:
   - route: users/{{user_id}}/permissions
-    sql: "[[get_permissions]]"
+    sql: "[[user_permissions]]"
 ```
 
-## Advanced Configuration
+Quote the value in YAML (`"[[...]]"`), since a bare `[[` starts a YAML list. A named query is only recognized when it is the entire `sql` (or the entire SQL of a [Conditional SQL](Conditional-SQL) branch); inside longer SQL, `[[name]]` is read as a table. Named queries can use `[[table]]` references and `{{variables}}`.
 
-### Named Queries with JOINs
+## Routes and path variables
 
-```yaml
-queries:
-  user_with_permissions: |
-    SELECT
-      u.*,
-      p.permissions
-    FROM [[users]] u
-    LEFT JOIN [[permissions]] p ON u.user_id = p.user_id
-    WHERE u.user_id = {{user_id}}
-
-routes:
-  - route: users/{{user_id}}/full
-    sql: "[[user_with_permissions]]"
-```
-
-### Multiple Parameters
+Each route has a `route` pattern and `sql`. `{{name}}` in the pattern matches one path segment and makes its value available as `{{name}}` in the SQL:
 
 ```yaml
 routes:
-  - route: posts/{{post_id}}/comments/{{comment_id}}
-    sql: |
-      SELECT *
-      FROM [[comments]]
-      WHERE post_id = {{post_id}}
-        AND comment_id = {{comment_id}}
+  - route: groups/{{group_id}}/items
+    sql: SELECT [[items]].* FROM [[items]] WHERE [[items]].group_id = {{group_id}}
 ```
 
-### Aggregations
+- Leading and trailing slashes in the pattern are ignored.
+- A request matches a route when it has the same number of segments and every fixed segment is equal. The first matching route in the list wins (a version's own routes come before shared ones).
+- `sql` can also be a rule list that picks a different query per request; see [Conditional SQL](Conditional-SQL).
+- `query_params` add filters, sorting, paging and fixed responses driven by the query string; see [Query Parameters](Query-Parameters).
 
-```yaml
-routes:
-  - route: users/{{user_id}}/stats
-    sql: |
-      SELECT
-        COUNT(*) as post_count,
-        MAX(created_at) as last_post,
-        AVG(likes) as avg_likes
-      FROM [[posts]]
-      WHERE user_id = {{user_id}}
+`{{variables}}` in SQL can come from path segments, query string values, query param `default`s, and cookies (`{{cookies.<name>}}`, for cookies allowed by the `cookies` setting). `{{self.schema}}`, `{{self.name}}` and `{{self.version}}` give the database/version being queried (see [Cross-Schema Queries](Cross-Schema-Queries)). A variable with no value gives a 500 `SQL query error`.
+
+### Route listing
+
+| Request | Response |
+|---|---|
+| `GET /<db>/<version>/` (or `/<db>/` for an unversioned database) | `{"routes": ["users", "users/{{user_id}}", ...]}` |
+| `GET /<db>/` for a versioned database | `{"versions": ["0.1", "0.2"]}` |
+
+The route list includes routes added from the shared config.
+
+## How values reach the database
+
+API Dock never pastes request values into SQL. Each `{{variable}}` in `sql`, `queries`, and query param `sql`, `multivalue_sql` and conditional `sql` becomes a placeholder, and its value is sent to the database separately (a bound parameter). The database converts the value to the column's type, so number, date and boolean filters work as written. A value that isn't valid for its column, such as `?age=25 OR true` against an integer column, is rejected with an error instead of being run as SQL.
+
+Because values are sent separately, **write variables without quotes**:
+
+| Write | Not |
+|---|---|
+| `department = {{department}}` | `department = '{{department}}'` |
+| `UPPER(name) = UPPER({{name}})` | `UPPER(name) = UPPER('{{name}}')` |
+| `name ILIKE '%' \|\| {{name}} \|\| '%'` | `name ILIKE '%{{name}}%'` |
+
+- For compatibility with configs written for 0.8.x and earlier, a string that is exactly one variable (`'{{department}}'`) is read as `{{department}}`.
+- Any other quoted variable, like `'%{{name}}%'`, would be literal text, so API Dock refuses to start and prints the fixed form. Build patterns with `||` as in the last row.
+- A variable can't be a column name (`"{{column}}"`), and can't be inside a SQL comment.
+- A template can't end inside a `--` comment, because API Dock appends WHERE conditions and `sql_append` clauses on the same line. Put the comment on its own line or use `/* */`.
+
+`sql_append` is the exception. Its values are column names, `ASC`/`DESC` or numbers, which can't be sent as bound values, so they are written into the SQL text. Each value may contain only letters, digits, spaces and `_ . , ( ) -`, and must not contain `--`. Any other value gives a 500 `SQL query error`. The same check applies to the `sql_append` of a [Conditional SQL](Conditional-SQL) branch.
+
+## Startup checks
+
+When API Dock starts, it checks every database and version listed in the main config, as requests will see them: merged with the main config and with the shared routes and query params that apply to that version. If anything is wrong it refuses to start and names the database, version, route and template:
+
+```
+ValueError: Database 'owl' version '4.0', route '/detections/{{id}}/overlaps': sql: Table 'all_modelz.detections' not found in database configuration
 ```
 
-### Complex Queries
+It checks that:
 
-```yaml
-queries:
-  popular_posts: |
-    SELECT
-      p.*,
-      u.name as author_name,
-      COUNT(c.comment_id) as comment_count
-    FROM [[posts]] p
-    JOIN [[users]] u ON p.user_id = u.user_id
-    LEFT JOIN [[comments]] c ON p.post_id = c.post_id
-    WHERE p.user_id = {{user_id}}
-    GROUP BY p.post_id, u.name
-    HAVING COUNT(c.comment_id) > 5
-    ORDER BY comment_count DESC
-    LIMIT 10
+- the shared `databases/config.yaml` is valid (`slugs`, `schema_groups`, and the types of its sections)
+- every route and query param has a valid shape (for example, `sql` is a string or a rule list, and each query param has at least one known key)
+- no `{{variable}}` is inside a quoted string (other than a string that is exactly one variable), a quoted identifier or a comment, and no template ends inside a comment
+- every `[[table]]`, `[[schema.table]]`, `[[*.table]]` and `[[group.table]]` reference resolves, unions are used only after `FROM`/`JOIN`, and `source_columns` is valid
+- PostgreSQL tables name a known connection, and a route's `engine` (if set) is possible
 
-routes:
-  - route: users/{{user_id}}/popular-posts
-    sql: "[[popular_posts]]"
-```
+It does not run the SQL, so SQL syntax errors and missing columns show up on the first request.
 
-## Complete Example
+## Responses
 
-```yaml
-name: blog_database
-description: Blog system with users, posts, and comments
+A successful query returns `200` with a JSON array, one object per row, keyed by column name (`[]` when no rows match). Values are converted to JSON:
 
-tables:
-  users: s3://blog-data/users.parquet
-  posts: s3://blog-data/posts.parquet
-  comments: s3://blog-data/comments.parquet
-  tags: databases/tags.parquet
+| Database type | JSON |
+|---|---|
+| date, time, timestamp | ISO 8601 string |
+| decimal | number (float; may lose precision) |
+| bytes / blob | base64 string |
+| UUID, IP address | string |
+| interval | number of seconds |
+| list, struct / map | array, object (converted item by item) |
 
-queries:
-  # Reusable query components
-  user_posts: |
-    SELECT p.*
-    FROM [[posts]] p
-    WHERE p.user_id = {{user_id}}
+### Errors
 
-  post_with_author: |
-    SELECT
-      p.*,
-      u.name as author_name,
-      u.email as author_email
-    FROM [[posts]] p
-    JOIN [[users]] u ON p.user_id = u.user_id
-    WHERE p.post_id = {{post_id}}
+Errors are JSON, usually `{"error": "<message>"}`.
 
-routes:
-  # Users
-  - route: users
-    sql: SELECT * FROM [[users]] LIMIT 100
+| Status | When |
+|---|---|
+| 400 | A [Conditional SQL](Conditional-SQL) rule list matched nothing (`"No matching query configuration for the given parameters"`), or a `required` query param is missing. Both can be customized. |
+| 404 | Unknown database, version, or route (`"Route 'x' not found in database 'db'"`). |
+| 500 `SQL query error` | The SQL couldn't be built: unknown table or named query, a variable with no value, or an `sql_append` value that fails the character check. |
+| 500 `Database query error` | The database rejected the query or a value (bad SQL, unknown column, `?age=abc` for an integer column). |
+| 503 `Database unavailable` | A PostgreSQL connection can't be reached. See [PostgreSQL](PostgreSQL). |
 
-  - route: users/{{user_id}}
-    sql: SELECT * FROM [[users]] WHERE user_id = {{user_id}}
+Authentication failures return the status and body set in the database's `authentication` config; see [Authentication and Cookies](Authentication-and-Cookies).
 
-  - route: users/{{user_id}}/posts
-    sql: "[[user_posts]]"
+## Performance tips
 
-  # Posts
-  - route: posts
-    sql: SELECT * FROM [[posts]] ORDER BY created_at DESC LIMIT 50
+- **Prefer `COUNT(*)` over `COUNT(DISTINCT ...)`** when rows are already unique. If a join would duplicate rows, aggregate the joined table first, then join:
 
-  - route: posts/{{post_id}}
-    sql: "[[post_with_author]]"
+  ```sql
+  SELECT detections.common_name, COUNT(*) AS count,
+         COALESCE(SUM(revisions.revcount), 0) AS revcount
+  FROM [[detections]]
+  LEFT JOIN (
+    SELECT observation_id, COUNT(*) AS revcount FROM [[revisions]] GROUP BY observation_id
+  ) revisions ON revisions.observation_id = detections.id
+  ```
 
-  - route: posts/{{post_id}}/comments
-    sql: |
-      SELECT c.*, u.name as commenter_name
-      FROM [[comments]] c
-      JOIN [[users]] u ON c.user_id = u.user_id
-      WHERE c.post_id = {{post_id}}
-      ORDER BY c.created_at ASC
-
-  # Tags
-  - route: tags/{{tag_name}}/posts
-    sql: |
-      SELECT p.*, u.name as author_name
-      FROM [[posts]] p
-      JOIN [[users]] u ON p.user_id = u.user_id
-      WHERE p.tags LIKE '%' || {{tag_name}} || '%'
-```
-
-## Viewing Expanded SQL
-
-Use the `describe` command to see SQL with expanded table references:
-
-```bash
-pixi run api-dock describe blog_database
-```
-
-Output shows:
-- Table paths with full URLs
-- Expanded SQL queries
-- Parameter placeholders
-
-## Testing
-
-```bash
-# List all users
-curl http://localhost:8000/blog_database/users
-
-# Get specific user
-curl http://localhost:8000/blog_database/users/123
-
-# Get user's posts
-curl http://localhost:8000/blog_database/users/123/posts
-
-# Get post with comments
-curl http://localhost:8000/blog_database/posts/456/comments
-```
-
-## Performance Tips
-
-1. **Use Parquet format** - Columnar storage is efficient for queries
-2. **Add WHERE clauses** - Filter data as early as possible
-3. **Use LIMIT** - Restrict result sets for list queries
-4. **Index data properly** - Parquet row groups help with filtering
-5. **Cache frequently accessed data** - Consider local copies of hot data
-
-## DuckDB Features
-
-API Dock uses DuckDB which supports:
-
-- **Full SQL standard** - Complex queries, CTEs, window functions
-- **Parquet optimization** - Predicate pushdown, column pruning
-- **Multiple formats** - Parquet, CSV, JSON
-- **Cloud storage** - S3, GCS with automatic credential handling
-- **Glob patterns** - Query multiple files: `s3://bucket/data/*.parquet`
-
-## Security
-
-- **SQL injection protection** - Parameters are properly escaped
-- **Route restrictions** - Control database access via restrictions
-- **Read-only** - Database queries are SELECT only (no INSERT/UPDATE/DELETE)
-
-## See Also
-
-- [Routing and Restrictions](Routing-and-Restrictions) - Route configuration
-- [Versioning](Versioning) - Versioned database configs
-- [Configuration](Configuration) - Main configuration setup
-- [Main README](https://github.com/yourusername/api_dock) - Quick start guide
+  In a real deployment this cut a histogram query's memory use about 10x compared with `COUNT(DISTINCT detections.id)` over the joined rows.
+- **Put `ORDER BY`, `GROUP BY` and `LIMIT` in `sql_append`**, not at the end of the base SQL. Query param filters are appended to the end of the base SQL, so a base query ending in `ORDER BY` or `LIMIT` breaks as soon as a filter is added. `sql_append` clauses are placed after the filters. See [Query Parameters](Query-Parameters).
+- Filters start with ` AND ` if the base SQL contains the word `WHERE` anywhere (CTEs and subqueries included), and with ` WHERE ` otherwise. If the only `WHERE` is inside a CTE or subquery, give the outer query `WHERE 1=1`; see [Query Parameters](Query-Parameters#sql-filters).
+- Queries run in worker threads, each on its own in-memory DuckDB connection. On small servers, set DuckDB's `memory_limit` and `threads` and cap concurrent queries with `max_concurrent_queries` under `settings.duckdb`; see [Configuration](Configuration).
+- Use Parquet, and globs (`**/*.parquet`) for partitioned data.
