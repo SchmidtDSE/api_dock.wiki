@@ -1,291 +1,102 @@
 # Versioning
 
-API Dock supports versioning for both remote APIs and databases through subdirectory-based configuration.
-
-## Overview
-
-Versioning allows you to:
-- Maintain multiple API versions simultaneously
-- Route requests to specific versions
-- Auto-route to latest version
-- Version database schemas independently
-
-## Configuration Structure
-
-### Versioned Remotes
-
-Instead of a single `remote.yaml` file, create a directory with version files:
+A remote or database can have several versions, each with its own config. This page covers how versions are defined, the URLs they get, how `latest` is chosen, and the version listing.
 
 ```
-config/remotes/
-├── my_api/
-│   ├── 0.1.yaml
-│   ├── 0.2.yaml
-│   └── 1.0.yaml
-└── another_api.yaml  # Unversioned (single file)
+api_dock_config/
+├── config.yaml          # remotes: [weather]   databases: [birdnet]
+├── remotes/
+│   └── weather/
+│       ├── 0.1.yaml
+│       └── 0.2.yaml
+└── databases/
+    └── birdnet/
+        ├── 2.4.yaml
+        └── 3.0.yaml
 ```
 
-### Versioned Databases
-
 ```
-config/databases/
-├── user_db/
-│   ├── 0.1.yaml
-│   ├── 0.2.yaml
-│   └── 1.0.yaml
-└── simple_db.yaml  # Unversioned
+GET /birdnet/                       -> {"versions": ["2.4", "3.0"]}
+GET /birdnet/2.4/detections         -> runs the detections route from birdnet/2.4.yaml
+GET /birdnet/latest/detections      -> same route from birdnet/3.0.yaml
+GET /weather/0.1/forecast           -> proxied using remotes/weather/0.1.yaml
 ```
 
-## URL Structure
+## Defining versions
 
-### Accessing Versioned Endpoints
+**Remotes.** A folder `remotes/<name>/` makes the remote versioned. Each `<version>.yaml` in it is a complete remote config (`url`, `routes`, `restricted`, ...), so versions can point at different URLs or allow different routes. List the folder name under `remotes:` in the main config.
 
-**Remotes:**
-```
-/{remote_name}/{version}/{path}
-```
-
-**Databases:**
-```
-/{database_name}/{version}/{route}
-```
-
-### Examples
-
-```bash
-# Specific version
-curl http://localhost:8000/my_api/0.1/users
-curl http://localhost:8000/user_db/0.2/users/123
-
-# Latest version (auto-selected)
-curl http://localhost:8000/my_api/latest/users
-curl http://localhost:8000/user_db/latest/users/123
-
-# Unversioned (backward compatible)
-curl http://localhost:8000/another_api/users
-curl http://localhost:8000/simple_db/users
-```
-
-## Version Sorting
-
-API Dock automatically determines the "latest" version using smart sorting with a **float-first** strategy:
-
-### How It Works
-
-1. **Try float parsing first**: Attempt to parse all versions as floats
-2. **If all parse successfully**: Sort numerically (highest first)
-3. **If any fail to parse**: Fall back to string sorting (reverse alphabetical)
-
-### Numeric Versions (Float Parsing)
-
-```
-Versions: [0.1, 0.2, 1.0, 1.2, 2.0]
-Latest: 2.0  # Correct numerical ordering
-```
-
-Float parsing ensures `1.2` > `1.0` > `0.2` > `0.1`.
-
-### String Versions (Fallback)
-
-```
-Versions: [v1, v2, v10, v11]
-Latest: v2  # String sort (reverse alphabetical)
-```
-
-Note: String sorting can have unexpected results (`v2` > `v11` alphabetically).
-
-### Mixed Versions (Float First)
-
-```
-Versions: [0.1, 0.2, v1, v2]
-Latest: v2  # Can't parse "v1" as float, use string sort
-```
-
-When versions can't all be parsed as floats, the entire set uses string sorting.
-
-## Version Configuration Files
-
-### Remote Version (0.1.yaml)
+**Databases.** A database is versioned if it has a folder `databases/<name>/` of `<version>.yaml` files, or versioned entries in the `slugs` list of the shared `databases/config.yaml`:
 
 ```yaml
-name: my_api
-description: My API - Version 0.1
-url: http://localhost:5000
-
-routes:
-  - users
-  - users/{{user_id}}
+# api_dock_config/databases/config.yaml
+slugs:
+  - name: owl
+    versions:
+      - version: "4.0"
+        schema: owl_4p0
+      - version: "5.0"
+        schema: owl_5p0
+  - name: birdnet
+    version: "2.4"
+    schema: birdnet_2p4
 ```
 
-### Remote Version (1.0.yaml)
+- Versions from files and from `slugs` are combined. If both define the same version, the file wins.
+- List the database under `databases:` in the main config either way.
+- A slug name can't mix versioned and unversioned entries. Slugs are covered in [Shared Database Config](Shared-Database-Config).
+
+The version string is the file name without `.yaml` (or the slug's `version`). Any string works: `2.4`, `0.5.0`, `2.4v0.5`.
+
+## URLs
+
+| Request | Versioned remote | Versioned database |
+|---|---|---|
+| `/<name>/` | `{"versions": [...]}` | `{"versions": [...]}` |
+| `/<name>/<version>/<path>` | Proxied with that version's config | That version's route |
+| `/<name>/latest/<path>` | Proxied with the latest version | The latest version's route |
+| `/<name>/<version>/` | Proxied to the root of that version's `url` | `{"routes": [...]}` for that version |
+| `/<name>/<unknown>/...` | 404 | 404 |
+
+The first path segment after the name must be a version or `latest`; anything else returns 404 (`{"error": "Configuration for database 'birdnet' not found"}`). The `versions` list is sorted as strings, so `"0.10"` comes before `"0.9"`.
+
+Unversioned remotes and databases have no version segment: `/<name>/<path>`.
+
+## How `latest` is chosen
+
+`latest` resolves when the request arrives:
+
+1. If every version string parses as a number (`2.4`, `3.0`, `10`), the highest number wins.
+2. Otherwise all versions are compared as plain strings and the last in string order wins.
+
+That rule has surprises:
+
+| Versions | `latest` | Why |
+|---|---|---|
+| `2.4`, `3.0` | `3.0` | Numeric |
+| `0.9`, `0.10` | `0.9` | Numerically `0.10` is `0.1` |
+| `1.9.0`, `1.10.0` | `1.9.0` | Not numbers, so string order; `"1.9.0" > "1.10.0"` |
+| `2.4`, `2.4v0.5` | `2.4v0.5` | One non-number switches the whole list to string order |
+
+If you rely on `latest`, choose version names that sort correctly under these rules (for example `0.09` and `0.10`, or a fixed number of digits per part), or have clients request explicit versions.
+
+## Quote versions in YAML
+
+YAML reads unquoted `5.0` and `5.10` as numbers. API Dock turns a slug's `version` into a string after YAML has parsed it, so `version: 5.0` gives `"5.0"` but `version: 5.10` gives `"5.1"`. Quote versions wherever you write them in YAML:
 
 ```yaml
-name: my_api
-description: My API - Version 1.0
-url: http://localhost:5001  # Different backend
-
-routes:
-  - users
-  - users/{{user_id}}
-  - users/{{user_id}}/profile  # New in 1.0
-  - posts
-  - posts/{{post_id}}
+slugs:
+  - name: owl
+    version: "5.10"    # not 5.10
 ```
 
-### Database Version (0.1.yaml)
+File-based versions come from file names, so they are always strings.
 
-```yaml
-name: user_db
-description: User Database - Version 0.1
+Catalog `include` filters and shared-route `include`/`exclude` entries compare versions tolerantly (`4`, `4.0` and `"4.0"` all match a version named `4.0`); see [Catalog Endpoints](Catalog-Endpoints) and [Shared Database Config](Shared-Database-Config).
 
-tables:
-  users: s3://data/v01/users.parquet
+## Related
 
-routes:
-  - route: users
-    sql: SELECT * FROM [[users]]
-```
-
-### Database Version (1.0.yaml)
-
-```yaml
-name: user_db
-description: User Database - Version 1.0
-
-tables:
-  users: s3://data/v10/users.parquet
-  permissions: s3://data/v10/permissions.parquet  # New table
-
-routes:
-  - route: users
-    sql: SELECT * FROM [[users]]
-
-  - route: users/{{user_id}}/permissions  # New route
-    sql: |
-      SELECT p.*
-      FROM [[permissions]] p
-      WHERE p.user_id = {{user_id}}
-```
-
-## Version Metadata
-
-Access version information without a route:
-
-```bash
-# List available versions
-curl http://localhost:8000/my_api
-# Returns: {"remote": "my_api", "versions": ["1.0", "0.2", "0.1"], "latest": "1.0"}
-
-# Get version config
-curl http://localhost:8000/my_api/1.0
-# Returns: {"name": "my_api", "description": "...", "url": "...", "routes": [...]}
-```
-
-## Migration Strategies
-
-### Gradual Migration
-
-Keep old and new versions running simultaneously:
-
-```yaml
-# 0.1.yaml - Old schema
-tables:
-  users: s3://data/users_old.parquet
-
-# 1.0.yaml - New schema
-tables:
-  users: s3://data/users_new.parquet
-```
-
-Clients can migrate at their own pace:
-```bash
-# Old clients
-curl http://localhost:8000/user_db/0.1/users
-
-# New clients
-curl http://localhost:8000/user_db/1.0/users
-```
-
-### Breaking Changes
-
-Use versions for breaking API changes:
-
-```yaml
-# 0.1.yaml - Original response format
-routes:
-  - route: users/{{user_id}}
-    sql: SELECT user_id, name FROM [[users]] WHERE user_id = {{user_id}}
-
-# 1.0.yaml - New response format with additional fields
-routes:
-  - route: users/{{user_id}}
-    sql: |
-      SELECT u.*, p.permissions
-      FROM [[users]] u
-      LEFT JOIN [[permissions]] p ON u.user_id = p.user_id
-      WHERE u.user_id = {{user_id}}
-```
-
-### Deprecation
-
-Deprecate old versions by documentation:
-
-```yaml
-# 0.1.yaml
-name: my_api
-description: "DEPRECATED: Use version 1.0. This version will be removed on 2025-12-31."
-url: http://localhost:5000
-```
-
-## Best Practices
-
-1. **Semantic Versioning** - Use meaningful version numbers (0.1, 1.0, 2.0)
-2. **Document Changes** - Update description in each version file
-3. **Keep Old Versions** - Don't remove old versions immediately
-4. **Test All Versions** - Ensure each version works independently
-5. **Default to Latest** - Use `/latest/` for most recent features
-
-## Version-Specific Restrictions
-
-Each version can have different route restrictions:
-
-```yaml
-# 0.1.yaml - More restrictive
-routes:
-  - users
-  - users/{{user_id}}
-
-# 1.0.yaml - More permissive
-routes:
-  - users
-  - users/{{user_id}}
-  - users/{{user_id}}/permissions
-  - users/{{user_id}}/settings
-  - admin/dashboard
-```
-
-## Testing
-
-```bash
-# Test all versions
-curl http://localhost:8000/my_api/0.1/users
-curl http://localhost:8000/my_api/0.2/users
-curl http://localhost:8000/my_api/1.0/users
-
-# Verify latest points to correct version
-curl http://localhost:8000/my_api/latest/users
-curl http://localhost:8000/my_api  # Check version list
-```
-
-## Compatibility
-
-- **Unversioned configs work** - Backward compatible with single-file configs
-- **Mixed setup supported** - Some remotes versioned, others not
-- **No code changes needed** - Versioning is purely configuration-based
-
-## See Also
-
-- [Routing and Restrictions](Routing-and-Restrictions) - Route configuration
-- [SQL Database Support](SQL-Database-Support) - Database queries
-- [Configuration](Configuration) - Main configuration structure
-- [Main README](https://github.com/yourusername/api_dock) - Quick start guide
+- New version files are picked up on the next request; no restart is needed (see [Configuration](Configuration#when-edits-take-effect)). Database versions are only checked at startup.
+- Every database version is checked at startup, including versions defined by `slugs`.
+- [Catalog Endpoints](Catalog-Endpoints) can list every name and version (they don't list `latest`).
+- Restrictions in a versioned remote's file apply to that version only; see [Routing and Restrictions](Routing-and-Restrictions).
