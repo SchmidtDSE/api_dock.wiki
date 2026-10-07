@@ -1,246 +1,182 @@
 # Routing and Restrictions
 
-Complete guide to API Dock routing syntax and route restrictions.
-
-## Bracket Notation
-
-API Dock uses two types of double-bracket notation with distinct purposes:
-
-- **`{{variable}}`** - Route URL variables (path parameters in REST endpoints)
-  - Example: `users/{{user_id}}` matches `/users/123`
-  - Used in route definitions and SQL WHERE clauses
-
-- **`[[reference]]`** - Configuration value references (table names, named queries)
-  - Example: `[[users]]` expands to table file path
-  - Used only in SQL queries to reference tables/queries from config
-
-## Route Patterns
-
-Routes use double curly braces `{{}}` for variable placeholders:
-
-- `users` - Matches exactly "users"
-- `users/{{user_id}}` - Matches "users/123", "users/abc", etc.
-- `users/{{user_id}}/profile` - Matches "users/123/profile"
-- `{{}}` - Anonymous variable (matches any single path segment)
-
-## Unified Routes Structure
-
-The `routes` section in remote configuration files supports two formats:
-
-### 1. String Routes (Simple GET Routes)
+This page covers remote APIs: how a remote is configured, how API Dock forwards requests to it, and how to limit which routes and methods clients can reach. For cookies and secrets, see [Authentication and Cookies](Authentication-and-Cookies). For database routes, see [SQL Database Support](SQL-Database-Support).
 
 ```yaml
-routes:
-  - users                          # GET /users
-  - users/{{user_id}}              # GET /users/123
-  - users/{{user_id}}/profile      # GET /users/123/profile
-  - posts/{{post_id}}              # GET /posts/456
-```
-
-### 2. Dictionary Routes (Custom Methods and Mappings)
-
-```yaml
-routes:
-  - route: users/{{user_id}}/permissions
-    method: GET
-    remote_route: user-permissions/{{user_id}}
-
-  - route: users/{{user_id}}/delete
-    method: DELETE
-    remote_route: users/{{user_id}}
-```
-
-### 3. Mixed Configuration
-
-```yaml
-routes:
-  # Simple string routes (GET only)
-  - users
-  - posts/{{post_id}}
-
-  # Dictionary routes with custom mapping
-  - route: {{route_name}}/{{user_id}}/permissions
-    method: GET
-    remote_route: user-permissions/{{user_id}}
-```
-
-## Variable Naming
-
-Use descriptive variable names:
-
-**Good:**
-```yaml
-- users/{{user_id}}/posts/{{post_id}}
-- teams/{{team_id}}/members/{{member_id}}
-```
-
-**Bad:**
-```yaml
-- users/{{}}/posts/{{}}  # Anonymous variables
-```
-
-## Route Restrictions
-
-Control access to routes with whitelist or blacklist approaches.
-
-### Global Restrictions (Blacklist)
-
-Block specific routes across all remotes:
-
-```yaml
-# config.yaml
-restricted:
-  - users/{{user_id}}/delete
-  - admin/{{admin_id}}/dangerous
-```
-
-### Remote-Specific Restrictions
-
-Override global restrictions per remote:
-
-```yaml
-# remotes/restricted_remote.yaml
-restricted:
-  - users/{{user_id}}/permissions
-  - admin/{{}}
-```
-
-Remote-specific restrictions **replace** global restrictions (they don't merge).
-
-### Allowed Routes (Whitelist)
-
-Define explicit whitelist of allowed routes:
-
-```yaml
-# remotes/allowed_routes_remote.yaml
-routes:
-  - users
-  - users/{{user_id}}
-  - users/{{user_id}}/profile
-  - posts
-  - posts/{{post_id}}
-```
-
-When `routes` is defined, **only** those routes are allowed.
-
-### Restriction Priority
-
-1. **Allowed routes** (if defined) - Whitelist takes precedence
-2. **Remote-specific restrictions** - Overrides global
-3. **Global restrictions** - Default fallback
-4. **No restrictions** - Allow all (if none defined)
-
-### Example Configuration
-
-```yaml
-# Main config
-name: api-gateway
-restricted:
-  - users/{{user_id}}/delete
-
+# api_dock_config/config.yaml
+name: my-api
 remotes:
-  - public_api        # Uses global restrictions
-  - admin_api         # Has its own restrictions
-  - allowed_only      # Uses whitelist approach
+  - service1
 ```
 
 ```yaml
-# remotes/admin_api.yaml
-name: admin_api
-url: http://localhost:8001
+# api_dock_config/remotes/service1.yaml
+name: service1
+url: https://remote.api.com
+```
+
+`GET /service1/users/123` is now forwarded to `https://remote.api.com/users/123/`. Because no `routes` list is set, every route is allowed.
+
+## Remote config files
+
+Each entry under `remotes:` in the main config names a file in `remotes/`, next to the main config file:
+
+| Main config entry | File(s) read |
+|---|---|
+| `- service1` | `remotes/service1.yaml` |
+| `- versioned_service` | every `remotes/versioned_service/<version>.yaml` (when the directory exists) |
+
+The URL slug is the file's `name:` (it falls back to the entry name if the file can't be read). For versioned remotes the version is the first path segment (`/versioned_service/1.0/...` or `/versioned_service/latest/...`). See [Versioning](Versioning).
+
+| Key | Required | Meaning |
+|---|---|---|
+| `name` | yes | Slug used in the URL (`/<name>/...`) |
+| `url` | yes | Base URL of the upstream API. Without it, requests return `500` |
+| `description` | no | Notes for people reading the config. API Dock doesn't return it |
+| `routes` | no | Allow-list of routes, plus custom route mappings |
+| `restricted` | no | Block-list of routes and methods |
+| `query_params` | no | Which query parameters are forwarded (see [Query parameters](#query-parameters)) |
+| `cookies` | no | Which client cookies to forward, and cookies to inject (see [Authentication and Cookies](Authentication-and-Cookies)) |
+
+The main config is read once at startup, so adding a remote to it needs a restart. Remote files are read again on every request, so edits to them take effect right away.
+
+## How a request is forwarded
+
+API Dock handles `/<remote>/<path>` for `GET`, `POST`, `PUT`, `DELETE` and `PATCH`. Other methods get a `405`.
+
+1. **Remote and version.** An unknown remote returns `404`. On a versioned remote, a missing or unknown version returns `404`. A request to the bare remote (`/versioned_service/`) returns `{"versions": [...]}`.
+2. **Allow and block lists.** The path after the remote (and after the version) is checked against `routes` and `restricted`. A blocked route returns `403`.
+3. **Custom mapping.** If a `remote_route` mapping matches, the path is rewritten.
+4. **URL.** The URL is `url` + `/` + path. With `add_trailing_slash: true` (the default), a trailing `/` is added when the path doesn't already end with one. A request to the remote root (`/service1/`) goes to `url` with no slash added.
+5. **Query string.** Query parameters are filtered by `query_params`. Repeated keys such as `?id=1&id=2` are forwarded with every value.
+6. **Headers and body.** All request headers are forwarded except `Host` and these hop-by-hop headers: `Connection`, `Keep-Alive`, `Proxy-Authorization`, `TE`, `Trailers`, `Transfer-Encoding`, `Upgrade`. `Content-Length` is also dropped and recalculated. `Authorization` and `Cookie` *are* forwarded. The body is sent for `POST`, `PUT` and `PATCH`.
+
+The upstream response comes back with its status code, body and headers, including 4xx and 5xx responses. API Dock drops hop-by-hop headers and `Content-Length`. Headers such as `Cache-Control`, `ETag`, `Location` and `Content-Disposition` are kept.
+
+| | FastAPI (default) | Flask |
+|---|---|---|
+| Response body | Streamed to the client as it arrives | Read fully into memory, then sent |
+| `Content-Encoding` | Kept: compressed bytes are passed through unchanged | Dropped: the body is sent decompressed |
+
+Known limitation: when the upstream sends several `Set-Cookie` headers, they reach the client as one comma-joined `Set-Cookie` header.
+
+### Settings that affect proxying
+
+These go under `settings:` in the main config.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `add_trailing_slash` | `true` | Add a trailing `/` to forwarded paths. This avoids redirects from APIs that expect one. Set it to `false` for APIs that don't |
+| `follow_redirects` | `true` | `true`: API Dock follows upstream redirects. `false`: the 3xx response and its `Location` are passed to the client, which is useful for presigned S3 URLs |
+| `timeout` | `10` | Upstream timeout in seconds. `null` or `false` disables it. A timeout returns `502` |
+| `base_path` | none | Also serve the API under a prefix. See [Python API and Deployment](Python-API-and-Deployment#behind-a-cdn-or-proxy-path-base_path) |
+
+## Allow-list: `routes`
+
+If a remote has a `routes` list, only matching routes are allowed. Everything else returns `403`. Without a list, every route is allowed (subject to `restricted`).
+
+```yaml
+routes:
+  - users                         # /users, any method
+  - users/{{user_id}}             # /users/123, any method
+  - route: reports/{{}}
+    method: get                   # GET only
+  - route: reports/{{}}
+    method: post                  # POST too
+```
+
+- **String entries allow every method.** To limit methods, use dict entries with `method:`, or block methods with `restricted`.
+- A dict entry without `method` also matches every method. Methods are case-insensitive.
+- The root of a remote (`/service1/`) is always allowed.
+- A `routes` list in the main config is used for remotes that don't have their own. A remote's own `routes` replaces the main list (they aren't merged).
+
+## Block-list: `restricted`
+
+```yaml
 restricted:
-  - users/{{user_id}}/permissions  # Remote-specific
-  - admin/{{}}                       # More restrictive than global
+  - admin/*                       # admin and everything below it
+  - users/{{}}/private            # one exact shape
+  - route: "*"
+    method: delete                # DELETE on every route
 ```
 
+`restricted` in the main config and `restricted` in the remote file are **combined**: a route blocked by either is blocked. Restrictions are checked even when a route is in the allow-list. Main-config `routes` and `restricted` apply to remotes only. Database routes ignore them.
+
+## Pattern syntax
+
+The same matching is used by `routes`, `restricted` and `query_params`:
+
+| Pattern | Matches |
+|---|---|
+| `users` | exactly `users` |
+| `users/{{user_id}}`, `users/{{}}`, `users/*` | `users/` plus exactly one segment |
+| `admin/*` (trailing `/*`) | `admin`, `admin/x`, `admin/x/y`, ... (prefix match) |
+| `"*"` (string) | any **single-segment** route (`foo`, not `foo/bar`) |
+| `{route: "*", method: delete}` | **every** route, for that method |
+
+A segment matches only when the whole segment is a placeholder. `user-{{id}}` is a literal segment, not a placeholder.
+
+## Custom route mapping: `remote_route`
+
+A dict entry with `remote_route` sends a matching request to a different upstream path:
+
 ```yaml
-# remotes/allowed_only.yaml
-name: allowed_only
-url: http://localhost:8002
+name: legacy_api
+url: https://old.example.com
 routes:
-  - users              # Only these routes allowed
-  - users/{{user_id}}
-  - health
+  # 1. allow the incoming route (path without the remote name)
+  - route: users/{{user_id}}/profile
+    method: get
+  # 2. map it; `route` starts with the remote name (or {{route_name}})
+  - route: "{{route_name}}/users/{{user_id}}/profile"
+    remote_route: legacy/user-info/{{user_id}}
+    method: get
 ```
 
-## Custom Route Mapping
+`GET /legacy_api/users/42/profile` is forwarded to `https://old.example.com/legacy/user-info/42/`.
 
-Map incoming routes to different remote endpoints:
+Mappings currently have these rules (checked against `config.py` and by running them):
 
-```yaml
-routes:
-  - route: {{route_name}}/{{user_id}}/permissions
-    method: GET
-    remote_route: user-permissions/{{user_id}}
-```
+- **The mapping's `route` must start with the remote's name**, either written out (`legacy_api/users/...`) or as `{{route_name}}`. A mapping written as `users/{{user_id}}/profile` never matches, and the request is forwarded unchanged.
+- **The incoming route also needs its own allow entry** (entry 1 above). Mapping entries live in `routes`, so the allow-list is always on, and a mapping entry alone doesn't allow the incoming path. Without entry 1, the request returns `403`.
+- Use `{{name}}` in both `route` and `remote_route`. Several variables can be reordered: `route: "{{route_name}}/search/{{category}}/{{term}}"` with `remote_route: api/search/{{term}}/in/{{category}}` works.
+- Don't use `{{route_name}}` or `{{cookies.<name>}}` inside `remote_route`. They come out wrapped in braces (`{legacy_api}`).
+- Don't put a query string in `remote_route`. It gets lost when query parameters are forwarded, and the trailing slash is added after it. Use `add_trailing_slash` and `query_params` instead.
+- `method:` on a mapping limits which method is rewritten. Other methods allowed by the allow-list are forwarded unmapped.
 
-This maps:
-- `/allowed_only/123/permissions` → `http://localhost:8002/user-permissions/123`
+## Query parameters
 
-### Special Variables
-
-- `{{route_name}}` - The remote name from the URL
-
-## Complete Example
+By default every query parameter is forwarded. A `query_params` key on the remote, or on a dict route, filters them by name:
 
 ```yaml
-name: comprehensive-api
-url: http://localhost:8080
-
-# Whitelist approach
+query_params: [page, limit]        # remote default: forward only these
 routes:
-  # Simple routes
   - users
-  - posts
-  - health
-
-  # Parameterized routes
-  - users/{{user_id}}
-  - users/{{user_id}}/profile
-  - posts/{{post_id}}
-
-  # Custom mappings
-  - route: {{route_name}}/{{user_id}}/permissions
-    method: GET
-    remote_route: user-permissions/{{user_id}}
-
-  - route: users/{{user_id}}/settings
-    method: GET
-    remote_route: user-config/{{user_id}}
-
-# Alternative: Blacklist approach
-# restricted:
-#   - users/{{user_id}}/delete
-#   - admin/{{}}
+  - route: search/{{term}}
+    method: get
+    query_params: [q]              # this route: forward only q
+  - route: export
+    query_params: false            # this route: forward none
 ```
 
-## Testing Route Restrictions
+| Value | Effect |
+|---|---|
+| not set | forward all |
+| `true` | forward all |
+| `false` | forward none |
+| list of names | forward only those names (with all their values) |
 
-```bash
-# Allowed route
-curl http://localhost:8000/public_api/users
-# Returns: 200 OK
+The first `routes` entry that matches the request decides. If it's a dict with `query_params`, that setting wins and replaces the remote-level one. Otherwise (no key, or a string entry), the remote-level `query_params` applies. Put route-level `query_params` on the allow entry, not on a `remote_route` mapping, because mapping patterns include the remote name and don't match here.
 
-# Restricted route
-curl http://localhost:8000/public_api/users/123/delete
-# Returns: 403 Forbidden
+Database routes use a different `query_params` (SQL fragments). See [Query Parameters](Query-Parameters).
 
-# Not in whitelist
-curl http://localhost:8000/allowed_only/admin/dashboard
-# Returns: 403 Forbidden
-```
+## Errors
 
-## Best Practices
-
-1. **Use whitelist for security-critical APIs** - Explicit allow is safer than deny
-2. **Use descriptive variable names** - `{{user_id}}` not `{{}}`
-3. **Document restrictions** - Comment why routes are restricted
-4. **Test both allowed and blocked routes** - Verify restrictions work
-5. **Remote restrictions replace global** - Don't assume they merge
-
-## See Also
-
-- [SQL Database Support](SQL-Database-Support) - Database routing and SQL syntax
-- [Versioning](Versioning) - Version-specific routing
-- [Configuration](Configuration) - Main and remote configuration
-- [Main README](https://github.com/yourusername/api_dock) - Quick start guide
+| Status | When |
+|---|---|
+| `403` | Route blocked by `routes` or `restricted`: `{"error": "Route 'x' not allowed for remote 'r'"}` |
+| `404` | Unknown remote, unknown version, or a path that isn't `/<remote>/...` |
+| `405` | Method other than GET, POST, PUT, DELETE, PATCH |
+| `500` | Remote file has no `url` |
+| `502` | Upstream unreachable or timed out: `{"error": "Error connecting to remote API: ..."}` |
+| upstream's | Any response the upstream sends, passed through unchanged |
