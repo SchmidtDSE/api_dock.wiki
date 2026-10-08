@@ -77,6 +77,7 @@ remotes:
 - Entries are served only when listed in the main config's `remotes:`.
 - Startup fails if the file is malformed or a listed entry has no `url`.
 - `config` is reserved: don't name a remote file `remotes/config.yaml`.
+- A remote's versions can come from a [lookup](Lookups): `versions: {from: <lookup>, version: "{{row.version}}", url: "{{row.url}}"}`. Lookup values in a `url` must match the lookup's `allow` prefixes.
 
 ## How a request is forwarded
 
