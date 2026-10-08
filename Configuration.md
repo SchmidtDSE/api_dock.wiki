@@ -148,7 +148,7 @@ api-dock describe config_staging
 
 All main configs in the folder share the same `remotes/` and `databases/` files; each chooses which of them to serve. Running `api-dock` with no command lists the available configs.
 
-If `api_dock_config/<name>.yaml` doesn't exist, the CLI falls back to the example config of that name bundled with the package (so `api-dock start` with no local folder serves the bundled example). If neither exists it exits with an error.
+If `api_dock_config/<name>.yaml` doesn't exist, the CLI falls back to the example config of that name bundled with the package (so `api-dock start` with no local folder serves the bundled example). If neither exists it exits with an error. A main config that exists but isn't valid YAML, or isn't a mapping, stops startup with its path (since 0.10.0; before, `RouteMapper` silently served an empty API).
 
 ## When edits take effect
 
