@@ -16,6 +16,7 @@
 - [Shared Database Config](Shared-Database-Config)
 - [Cross-Schema Queries](Cross-Schema-Queries)
 - [PostgreSQL](PostgreSQL)
+- [Lookups](Lookups)
 
 **Serving**
 - [Versioning](Versioning)
