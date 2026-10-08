@@ -97,7 +97,7 @@ The upstream response comes back with its status code, body and headers, includi
 | Response body | Streamed to the client as it arrives | Read fully into memory, then sent |
 | `Content-Encoding` | Kept: compressed bytes are passed through unchanged | Dropped: the body is sent decompressed |
 
-Known limitation: when the upstream sends several `Set-Cookie` headers, they reach the client as one comma-joined `Set-Cookie` header.
+Several upstream `Set-Cookie` headers reach the client as separate headers (before api_dock 0.10.0 they were joined into one).
 
 ### Settings that affect proxying
 
@@ -178,9 +178,10 @@ Mappings currently have these rules (checked against `config.py` and by running 
 
 - **The mapping's `route` must start with the remote's name**, either written out (`legacy_api/users/...`) or as `{{route_name}}`. A mapping written as `users/{{user_id}}/profile` never matches, and the request is forwarded unchanged.
 - **The incoming route also needs its own allow entry** (entry 1 above). Mapping entries live in `routes`, so the allow-list is always on, and a mapping entry alone doesn't allow the incoming path. Without entry 1, the request returns `403`.
-- Use `{{name}}` in both `route` and `remote_route`. Several variables can be reordered: `route: "{{route_name}}/search/{{category}}/{{term}}"` with `remote_route: api/search/{{term}}/in/{{category}}` works.
-- Don't use `{{route_name}}` or `{{cookies.<name>}}` inside `remote_route`. They come out wrapped in braces (`{legacy_api}`).
-- Don't put a query string in `remote_route`. It gets lost when query parameters are forwarded, and the trailing slash is added after it. Use `add_trailing_slash` and `query_params` instead.
+- Use `{{name}}` (or `{name}`) in `route` and `remote_route`. Variables can be reordered: `route: "{{route_name}}/search/{{category}}/{{term}}"` with `remote_route: api/search/{{term}}/in/{{category}}` works.
+- `remote_route` can also use `{{route_name}}` and `{{cookies.<name>}}` (the request's cookie). Values are filled in once, so a value containing `{{...}}` isn't filled in again.
+- A query string in `remote_route` (`v2/items?kind=a`) is sent with the request, before the forwarded query parameters, and the trailing slash (with `add_trailing_slash: true`) goes on the path.
+- (Before api_dock 0.10.0, `{{route_name}}` / `{{cookies.<name>}}` in `remote_route` came out wrapped in braces, and a query string there was dropped.)
 - `method:` on a mapping limits which method is rewritten. Other methods allowed by the allow-list are forwarded unmapped.
 
 ## Query parameters
@@ -217,5 +218,5 @@ Database routes use a different `query_params` (SQL fragments). See [Query Param
 | `404` | Unknown remote, unknown version, or a path that isn't `/<remote>/...` |
 | `405` | Method other than GET, POST, PUT, DELETE, PATCH |
 | `500` | Remote file has no `url` |
-| `502` | Upstream unreachable or timed out: `{"error": "Error connecting to remote API: ..."}` |
+| `502` | Upstream unreachable or timed out: `{"error": "Error connecting to remote API"}` (the reason is in the server log, not the response) |
 | upstream's | Any response the upstream sends, passed through unchanged |
