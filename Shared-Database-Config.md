@@ -35,6 +35,7 @@ With `birdnet` and `owl` listed under `databases:` in the main `config.yaml`, th
 |---|---|---|
 | `database` | mapping | Global tables, `meta` defaults, `schema` groups of tables, PostgreSQL `connections` |
 | `slugs` | list | Database/version configs defined inline instead of as files |
+| `lookups` | mapping | Queries whose rows generate slugs or fill values (see [Lookups](Lookups)) |
 | `schema_groups` | mapping | Named lists of schemas, for [union queries](Cross-Schema-Queries) |
 | `routes` | list | Routes added to every database/version |
 | `query_params` | list | Query params added to every database/version |
@@ -209,6 +210,8 @@ slugs:
 - A slug is served only if its name is listed under `databases:` in the main `config.yaml`, like a file-based database.
 - Files and slugs can be mixed, even for one database. A database's versions are the union of its version files (`databases/<name>/<version>.yaml`) and its slug versions, so `latest`, the versions listing at `/<name>` and the [catalog endpoints](Catalog-Endpoints) see both. If a file and a slug define the same database/version, **the file wins**.
 - The same name may appear in several entries (for example one entry per version).
+- `schema:` can define the schema in place instead of naming one: `schema: {name: owl_6p0, tables: {detections: s3://bucket/owl6.parquet}}`. The schema is added to `database.schema`, so unions and `schema_groups` can use it. Defining an existing schema name with different tables is an error.
+- An entry (or a `versions` entry) with `from: <lookup>` is a template: it generates one entry per row of a [lookup](Lookups), with `{{row.<column>}}` filled in. A static entry or version file wins over a generated one.
 - **Quote versions.** YAML reads `2.10` as the number 2.1, so write `version: "2.10"`.
 - These are errors and stop startup: an entry without `name`, an entry with both `version` and `versions`, an empty `versions` list or an item without `version`, the same name/version defined twice, or a name with both versioned and unversioned entries.
 
