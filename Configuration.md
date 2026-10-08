@@ -38,7 +38,7 @@ expose: true             # adds /databases, /remotes and /sources
 |---|---|
 | `name`, `description`, `authors` | Metadata returned by `GET /`. `authors` is a list of strings or mappings (e.g. `{name: ..., email: ...}`); it is returned as written |
 | `remotes` | Remote APIs to proxy. Each entry is the name of a file in `remotes/` (without `.yaml`), of a version folder `remotes/<name>/`, or of an entry in `remotes/config.yaml` |
-| `databases` | Databases to serve. Each entry is the name of a file in `databases/`, a version folder `databases/<name>/`, or a database defined in the shared config's `slugs` |
+| `databases` | Databases to serve. Each entry is the name of a file in `databases/`, a version folder `databases/<name>/`, or a database defined in the shared config's `slugs`; `- from: <lookup>` stands for every database a [lookup](Lookups) generates |
 | `endpoints` | A list returned under `endpoints` in `GET /` (default `["/"]`). It is informational only and adds no routes. Catalog routes from `expose` are appended automatically |
 | `restricted`, `routes` | Global restrictions and allow-list for remote routes. See [Routing and Restrictions](Routing-and-Restrictions) |
 | `cookies`, `authentication` | Defaults inherited by database configs (see below). See [Authentication and Cookies](Authentication-and-Cookies) |
@@ -80,6 +80,7 @@ All settings are optional.
 | `timeout` | `10` | Timeout in seconds for requests to remotes. `null` or `false` disables it (a stalled remote can then hold a connection open indefinitely). Raise it for slow upstreams that would otherwise return 502 |
 | `base_path` | none | An extra URL prefix the API also answers under, e.g. `/dock`. `/dock/birdnet/latest/detections/` is handled as `/birdnet/latest/detections/`; paths without the prefix keep working. Use it when a proxy or CDN forwards a path prefix without stripping it. `dock`, `/dock` and `/dock/` are equivalent |
 | `duckdb` | none | Options for DuckDB queries (see below) |
+| `lookups` | none | The manual lookup refresh endpoint: `{refresh_route: /admin/lookups, token: env:NAME}`. See [Lookups](Lookups#refresh-endpoint) |
 
 ### `duckdb`
 
@@ -153,5 +154,6 @@ If `api_dock_config/<name>.yaml` doesn't exist, the CLI falls back to the exampl
 
 - **Read once at startup:** the main config file, so the list of remotes and databases, `settings`, `expose`, the global `restricted`/`routes`, and the main config's inherited `cookies`/`authentication`. PostgreSQL connections (`database.connections` in the shared config) are also fixed at startup. Restart to change any of these.
 - **Read on every request:** remote files, database files and the shared `remotes/config.yaml` and `databases/config.yaml`. Edits to them, including new version files, apply to the next request without a restart.
+- **Read at startup and on refresh:** [lookup](Lookups) rows. Lookups run at startup, then every `refresh` interval or on demand; databases and versions they generate change only then.
 
 Database configs are only checked at startup. A database file edited while the server runs is used as-is; an error in it surfaces as an error response rather than a refused start. Restart after editing database configs to have them checked.
