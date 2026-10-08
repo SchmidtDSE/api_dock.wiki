@@ -17,7 +17,7 @@ routes:
 
 A request to `/secure_data/data` succeeds only if its `api_token` cookie decrypts to one of the listed values.
 
-> **Scope.** Authentication is checked on **database routes only**. Remote proxy routes never check `authentication`. To protect a remote, put API Dock behind something that enforces auth, or rely on the upstream's own auth.
+> **Scope.** Authentication is checked on **database routes only**. Remote proxy routes never check `authentication`: the upstream API checks credentials, using the cookies the remote's `cookies` setting lets through. To protect a remote, rely on the upstream's own auth or put API Dock behind something that enforces it. Since api_dock 0.10.0, startup logs a warning when a remote's config, or the main config while remotes are served, has an `authentication` block that remote routes ignore.
 
 ## Where settings apply
 
@@ -66,16 +66,20 @@ routes:
     sql: SELECT * FROM [[activity]] WHERE user_id = {{cookies.user_id}}
 ```
 
-### Remote routes: how the `Cookie` header behaves
+### Remote routes: the `Cookie` header
 
-Remote requests forward every client header except `Host` and hop-by-hop headers (see [Routing and Restrictions](Routing-and-Restrictions#how-a-request-is-forwarded)), and that includes the raw `Cookie` header. The cookie set built from `cookies:` is only added when the request has **no** `Cookie` header. In practice, today:
+The client's `Cookie` header is never forwarded as it is. API Dock writes the upstream `Cookie` header from the remote's `cookies` setting (the table above): the client cookies it names, plus injected ones. A remote with no `cookies` setting gets no cookies.
 
-| Client request | Upstream receives |
-|---|---|
-| has any cookies | the client's `Cookie` header unchanged: **all** of its cookies. The `cookies:` list and injected cookies have no effect |
-| has no cookies | the cookies from `cookies:`, which means just the injected ones (no client cookies to forward) |
+```yaml
+# remotes/config.yaml
+remotes:
+  core:
+    url: https://api.example.org
+    cookies: [__Secure-authjs.session-token]   # forward the user's login cookie only
+    # cookies: true                            # or forward every client cookie
+```
 
-So injection on a remote works for clients that send no cookies (server-to-server calls, scripts, `curl`). A browser that holds any cookie for your API's domain replaces the injected cookie. Don't rely on `cookies:` to keep client cookies away from an upstream.
+> **Changed in api_dock 0.10.0.** Up to 0.9.1 the client's raw `Cookie` header was forwarded to every remote, so a remote without a `cookies` setting received all of the client's cookies, and `cookies` lists and injected cookies only took effect when the client sent no cookies. If a remote relied on that (for example an upstream that checks the user's session cookie), add `cookies: [<cookie name>]` or `cookies: true` to it when upgrading.
 
 ## Authentication (database routes)
 
