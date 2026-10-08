@@ -35,12 +35,12 @@ Edit the generated files before relying on them: the examples point at placehold
 
 ## At a glance
 
-- **YAML only.** A main `config.yaml` lists the remotes and databases; each has its own file in `remotes/` or `databases/`. See [Configuration](Configuration).
+- **YAML only.** A main `config.yaml` lists the remotes and databases; each has its own file in `remotes/` or `databases/`, or is written inline in the shared `remotes/config.yaml` or `databases/config.yaml`. See [Configuration](Configuration).
 - **Remotes are proxied.** `/<remote>/<path>` is forwarded to the remote's `url`, with optional allow-lists, restrictions and route remapping. Under FastAPI the upstream response is streamed back. See [Routing and Restrictions](Routing-and-Restrictions).
 - **Databases are SQL routes.** Each route maps a URL pattern to SQL over tables declared in the config. Results are returned as a JSON list of rows. See [SQL Database Support](SQL-Database-Support).
 - **Files and PostgreSQL.** DuckDB queries Parquet/CSV files on local disk, S3, GCS or HTTPS. PostgreSQL tables (`pip install 'api-dock[postgres]'`) run natively or alongside file tables. See [PostgreSQL](PostgreSQL).
 - **Bound parameters.** Path and query values reach the database as bound parameters, never pasted into SQL. See [Query Parameters](Query-Parameters).
-- **Versioning.** A folder of version files (or shared `slugs`) makes `/<name>/<version>/...` and `/<name>/latest/...` available. See [Versioning](Versioning).
+- **Versioning.** A folder of version files (or inline versions in `remotes/config.yaml` and `slugs`) makes `/<name>/<version>/...` and `/<name>/latest/...` available. See [Versioning](Versioning).
 - **Shared schemas and unions.** Define tables once in `databases/config.yaml`, group them into schemas, and query across schemas. See [Shared Database Config](Shared-Database-Config) and [Cross-Schema Queries](Cross-Schema-Queries).
 - **Startup checks.** API Dock checks every database config when it starts and refuses to start on a bad one, naming the database, version and route.
 - **Catalog endpoints.** Optional `/databases`, `/remotes` and `/sources` list what is served. See [Catalog Endpoints](Catalog-Endpoints).
