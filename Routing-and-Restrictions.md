@@ -88,7 +88,7 @@ API Dock handles `/<remote>/<path>` for `GET`, `POST`, `PUT`, `DELETE` and `PATC
 3. **Custom mapping.** If a `remote_route` mapping matches, the path is rewritten.
 4. **URL.** The URL is `url` + `/` + path. With `add_trailing_slash: true` (the default), a trailing `/` is added when the path doesn't already end with one. A request to the remote root (`/service1/`) goes to `url` with no slash added.
 5. **Query string.** Query parameters are filtered by `query_params`. Repeated keys such as `?id=1&id=2` are forwarded with every value.
-6. **Headers and body.** All request headers are forwarded except `Host` and these hop-by-hop headers: `Connection`, `Keep-Alive`, `Proxy-Authorization`, `TE`, `Trailers`, `Transfer-Encoding`, `Upgrade`. `Content-Length` is also dropped and recalculated. `Authorization` and `Cookie` *are* forwarded. The body is sent for `POST`, `PUT` and `PATCH`.
+6. **Headers and body.** All request headers are forwarded except `Host` and these hop-by-hop headers: `Connection`, `Keep-Alive`, `Proxy-Authorization`, `TE`, `Trailers`, `Transfer-Encoding`, `Upgrade`. `Content-Length` is also dropped and recalculated. `Authorization` *is* forwarded. The client's `Cookie` header is not: the upstream `Cookie` header holds only what the remote's `cookies` setting allows (none if it isn't set; see [Authentication and Cookies](Authentication-and-Cookies#remote-routes-the-cookie-header)). Before api_dock 0.10.0 the raw `Cookie` header was forwarded. The body is sent for `POST`, `PUT` and `PATCH`.
 
 The upstream response comes back with its status code, body and headers, including 4xx and 5xx responses. API Dock drops hop-by-hop headers and `Content-Length`. Headers such as `Cache-Control`, `ETag`, `Location` and `Content-Disposition` are kept.
 
