@@ -19,6 +19,7 @@ Source: https://github.com/SchmidtDSE/api_dock · PyPI: `api-dock`
 | [Shared Database Config](Shared-Database-Config) | `databases/config.yaml`: global tables, schemas, slugs, shared routes |
 | [Cross-Schema Queries](Cross-Schema-Queries) | Querying across schemas with `[[*.table]]` and schema groups |
 | [PostgreSQL](PostgreSQL) | Serving PostgreSQL tables, natively or mixed with files |
+| [Lookups](Lookups) | Generating databases, versions and values from a query (SQL or HTTP), refreshed on a schedule |
 | [Python API and Deployment](Python-API-and-Deployment) | Using `RouteMapper` in your own app, running in production |
 | [Developer Guide](Developer-Guide) | Contributing, codebase layout, tests, release process |
 
@@ -42,6 +43,7 @@ Edit the generated files before relying on them: the examples point at placehold
 - **Bound parameters.** Path and query values reach the database as bound parameters, never pasted into SQL. See [Query Parameters](Query-Parameters).
 - **Versioning.** A folder of version files (or inline versions in `remotes/config.yaml` and `slugs`) makes `/<name>/<version>/...` and `/<name>/latest/...` available. See [Versioning](Versioning).
 - **Shared schemas and unions.** Define tables once in `databases/config.yaml`, group them into schemas, and query across schemas. See [Shared Database Config](Shared-Database-Config) and [Cross-Schema Queries](Cross-Schema-Queries).
+- **Lookups.** Generate database/versions, remote versions or single values from a query over your tables or an HTTP API, refreshed on a schedule or on demand. See [Lookups](Lookups).
 - **Startup checks.** API Dock checks every database config when it starts and refuses to start on a bad one, naming the database, version and route.
 - **Catalog endpoints.** Optional `/databases`, `/remotes` and `/sources` list what is served. See [Catalog Endpoints](Catalog-Endpoints).
 - **FastAPI or Flask.** `api-dock start` runs FastAPI by default; `--backbone flask` runs Flask (buffered responses, no PostgreSQL connections). See [Python API and Deployment](Python-API-and-Deployment).
