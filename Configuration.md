@@ -10,7 +10,8 @@ authors:
   - Your Name
 
 remotes:
-  - core                 # remotes/core.yaml, or a folder remotes/core/ of versions
+  - core                 # remotes/core.yaml, a folder remotes/core/ of versions,
+                         #   or an entry in remotes/config.yaml
 databases:
   - birdnet              # databases/birdnet.yaml, databases/birdnet/, or a `slugs` entry
   - owl
@@ -36,7 +37,7 @@ expose: true             # adds /databases, /remotes and /sources
 | Key | Meaning |
 |---|---|
 | `name`, `description`, `authors` | Metadata returned by `GET /`. `authors` is a list of strings or mappings (e.g. `{name: ..., email: ...}`); it is returned as written |
-| `remotes` | Remote APIs to proxy. Each entry is the name of a file in `remotes/` (without `.yaml`) or of a version folder `remotes/<name>/` |
+| `remotes` | Remote APIs to proxy. Each entry is the name of a file in `remotes/` (without `.yaml`), of a version folder `remotes/<name>/`, or of an entry in `remotes/config.yaml` |
 | `databases` | Databases to serve. Each entry is the name of a file in `databases/`, a version folder `databases/<name>/`, or a database defined in the shared config's `slugs` |
 | `endpoints` | A list returned under `endpoints` in `GET /` (default `["/"]`). It is informational only and adds no routes. Catalog routes from `expose` are appended automatically |
 | `restricted`, `routes` | Global restrictions and allow-list for remote routes. See [Routing and Restrictions](Routing-and-Restrictions) |
@@ -55,7 +56,7 @@ The `remotes` field lists remotes and databases together.
 
 ### Remote and database names
 
-- A **remote's** URL prefix is the `name` inside its file (the file name is used if the file has no `name`). For a versioned remote, the folder name `remotes/<name>/` is the prefix.
+- A **remote's** URL prefix is the `name` inside its file (the file name is used if the file has no `name`). For a versioned remote, the folder name `remotes/<name>/` is the prefix. For a remote defined in `remotes/config.yaml`, its key is the prefix.
 - A **database's** URL prefix is its entry in `databases:`, which is also its file or folder name. A `name` key inside a database file is not used for routing.
 
 ### Inherited cookies and authentication
@@ -117,6 +118,7 @@ api_dock_config/
 ├── config.yaml              # main config (the default one)
 ├── config_staging.yaml      # another main config (optional)
 ├── remotes/
+│   ├── config.yaml          # optional shared remote config (inline remotes)
 │   ├── core.yaml            # unversioned remote
 │   └── weather/             # versioned remote
 │       ├── 0.1.yaml
@@ -150,6 +152,6 @@ If `api_dock_config/<name>.yaml` doesn't exist, the CLI falls back to the exampl
 ## When edits take effect
 
 - **Read once at startup:** the main config file, so the list of remotes and databases, `settings`, `expose`, the global `restricted`/`routes`, and the main config's inherited `cookies`/`authentication`. PostgreSQL connections (`database.connections` in the shared config) are also fixed at startup. Restart to change any of these.
-- **Read on every request:** remote files, database files and the shared `databases/config.yaml`. Edits to them, including new version files, apply to the next request without a restart.
+- **Read on every request:** remote files, database files and the shared `remotes/config.yaml` and `databases/config.yaml`. Edits to them, including new version files, apply to the next request without a restart.
 
 Database configs are only checked at startup. A database file edited while the server runs is used as-is; an error in it surfaces as an error response rather than a refused start. Restart after editing database configs to have them checked.
