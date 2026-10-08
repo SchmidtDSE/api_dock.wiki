@@ -113,13 +113,15 @@ Use exactly one of these keys. Two source keys in the same config is an error.
 | `values` | list of tokens | items may be strings or `{value: ..., encrypted: false}` to override per item |
 | `filepath` | text file, one token per line | blank lines and `#` comments skipped; decrypted if `encrypted` |
 | `aws_secret_name` (+ `aws_region`, default `us-west-2`) | AWS Secrets Manager | secret may be plain text, a JSON string, a JSON list, or a JSON object (its values are the tokens). `encrypted` is ignored |
-| `aws_key_id` + `aws_tokens` (+ `aws_region`, default `us-west-2`) | list of AWS KMS ciphertexts | each item is decrypted with KMS |
+| `aws_tokens` (+ optional `aws_key_id`, `aws_region` default `us-west-2`) | list of AWS KMS ciphertexts | each item is decrypted with KMS when the provider is built |
+| `aws_tokens_file` (+ optional `aws_key_id`, `aws_region`) | text file of AWS KMS ciphertexts, one per line | blank lines and `#` comments skipped (works since 0.10.0) |
 | `gcp_project_id` + `gcp_secret_name` (+ `gcp_version`, default `latest`) | GCP Secret Manager | same formats as AWS Secrets Manager. Needs `pip install google-cloud-secret-manager` |
 
 Things to know:
 
-- The provider is created **on every request**. Secret-manager lookups and KMS decryption happen per request, and `refresh_interval` doesn't cache across requests. The cloud credentials also need list permission (`secretsmanager:ListSecrets`, `kms:ListKeys`, or GCP secret listing), because the provider checks access when it is created.
-- `aws_tokens_file` is currently rejected: combined with the `aws_key_id` it requires, it counts as two source keys. Use `aws_tokens`, or `values` with `encryption: {method: aws_kms, ...}`.
+- The provider is built **once per authentication config** and reused. KMS tokens are decrypted then, and secret-manager secrets are fetched then and again whenever `refresh_interval` (seconds, default 300) has passed. A refresh that fails keeps the last values and logs a warning. Changing the config, or the modification time of a `filepath` / `aws_tokens_file`, builds a new provider. (Before 0.10.0 the provider was rebuilt on every request, so every request called the secret store or KMS and `refresh_interval` had no effect; `aws_tokens_file` was rejected.)
+- The cloud credentials need list permission (`secretsmanager:ListSecrets`, `kms:ListKeys`, or GCP secret listing), because the provider checks access when it is built.
+- Tokens are compared in constant time.
 - `boto3` and `cryptography` are installed with API Dock. The GCP client isn't.
 
 ### Decrypting values: `encryption`
