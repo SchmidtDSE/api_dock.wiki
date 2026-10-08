@@ -37,6 +37,7 @@ api_dock_config/
 │   ├── config.yaml          # optional shared database config (all commented out)
 │   └── example_db.yaml      # an example database
 └── remotes/
+    ├── config.yaml          # optional shared remote config (all commented out)
     └── example_remote.yaml  # an example remote API
 ```
 
