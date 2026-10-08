@@ -54,6 +54,8 @@ api_dock/
   postgres_backend.py    PostgresBackend and PostgresPools (psycopg pools, one per connection)
   storage_auth.py        DuckDB credentials for S3 (scoped per table), GCS, Azure, HTTP
   listings.py            the `expose` catalog endpoints
+  lookups.py             lookups: definitions, templates and safety checks, SQL/HTTP runners,
+                         LookupStore (rows, refresh), refresh endpoint settings
   auth.py, encryption.py authentication providers for database routes; value encryption
   types.py               ProxyResponse, PreparedRequest, ListingSpec, TableReference, SqlContext
   example_api_dock_config/  copied by `api-dock init`
