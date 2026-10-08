@@ -39,6 +39,8 @@ flowchart LR
 api_dock_config/
 ├── config.yaml               main config: what is served, settings
 ├── remotes/
+│   ├── config.yaml           shared remote config (optional): remotes and
+│   │                         their versions written inline
 │   ├── weather.yaml          an unversioned remote
 │   └── core/                 a versioned remote: one file per version
 │       └── 0.5.0.yaml
@@ -50,7 +52,7 @@ api_dock_config/
         └── 2.4.yaml
 ```
 
-The main `config.yaml` is read once, when the server starts. Remote files, database files and the shared database config are read again on each request, so route edits take effect without a restart (database configs are only checked at startup, though, and PostgreSQL connections are fixed then). See [Configuration](Configuration).
+The main `config.yaml` is read once, when the server starts. Remote files, database files and the shared remote and database configs are read again on each request, so route edits take effect without a restart (database configs are only checked at startup, though, and PostgreSQL connections are fixed then). See [Configuration](Configuration).
 
 ## Database routes, values and tables
 
@@ -100,7 +102,7 @@ The engine decides the SQL dialect. A route can check or force it with `engine: 
 
 ## Versions and slugs
 
-A versioned database or remote is a folder of version files (`birdnet/2.4.yaml`). Database versions can also be defined inline as **slugs** in the shared config; files and slugs combine, and a file wins when both define the same version. `latest` resolves to the highest version; check [Versioning](Versioning) for how versions are compared (`0.9` beats `0.10`).
+A versioned database or remote is a folder of version files (`birdnet/2.4.yaml`). Versions can also be defined inline: database versions as **slugs** in `databases/config.yaml`, remotes in `remotes/config.yaml`. Files and inline versions combine, and a file wins when both define the same version. `latest` resolves to the highest version, comparing numbers as numbers (`0.10` beats `0.9`). See [Versioning](Versioning).
 
 ## Checked at startup, read per request
 
@@ -117,6 +119,7 @@ When the server starts, API Dock checks every database and version as requests w
 | table reference | `[[name]]`: replaced by a table's source in SQL |
 | schema | A named group of tables in the shared config |
 | union | `[[*.t]]`, `[[*!.t]]`, `[[group.t]]`: one table read from several schemas |
-| slug | A database/version defined inline in the shared config |
+| slug | A database/version defined inline in the shared database config |
+| inline remote | A remote (and its versions) defined in `remotes/config.yaml` |
 | connection | A named PostgreSQL connection (one pool per connection) |
 | engine | DuckDB or PostgreSQL: where a route's SQL runs |
