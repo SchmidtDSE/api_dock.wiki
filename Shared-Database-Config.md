@@ -134,7 +134,7 @@ An unqualified `[[name]]` is looked up in this order, and the first match wins:
 2. the shared schema named by its `schema:` key
 3. the shared global tables
 
-Here `[[detections]]` isn't in `tables`, so it comes from `birdnet_2p4`. To keep a table private to one database/version, define it in that version's `tables`. A `schema:` that names no shared schema is skipped, and lookup goes on to the global tables.
+Here `[[detections]]` isn't in `tables`, so it comes from `birdnet_2p4`. To keep a table private to one database/version, define it in that version's `tables`. A `schema:` that names no shared schema stops startup with a message naming the database and version (since api_dock 0.10.0; before, it was silently skipped and lookup went on to the global tables).
 
 How an unqualified `[[table]]` expands is covered in [SQL Database Support](SQL-Database-Support): after `FROM`/`JOIN` it becomes `'<uri>' AS table`, so don't add your own alias after it.
 
