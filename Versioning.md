@@ -50,6 +50,7 @@ remotes:
 - List the remote under `remotes:` in the main config either way. An entry that isn't listed isn't served (startup logs a warning).
 - Startup fails if the file is malformed (both `version` and `versions`, a version defined twice, a version entry without `version`) or a listed remote's entry has no `url`.
 - See [Routing and Restrictions](Routing-and-Restrictions#defining-remotes-in-remotesconfigyaml) for the unversioned form.
+- A version entry `{from: <lookup>, version: "{{row.version}}", url: "{{row.url}}"}` adds one version per row of a [lookup](Lookups).
 
 **Databases.** A database is versioned if it has a folder `databases/<name>/` of `<version>.yaml` files, or versioned entries in the `slugs` list of the shared `databases/config.yaml`:
 
@@ -68,6 +69,7 @@ slugs:
 ```
 
 - Versions from files and from `slugs` are combined. If both define the same version, the file wins.
+- Slugs and slug versions can also be generated from a [lookup](Lookups) with a `from:` entry; generated versions count for `latest` and the version listing like any other. A version file or static slug wins over a generated version.
 - List the database under `databases:` in the main config either way.
 - A slug name can't mix versioned and unversioned entries. Slugs are covered in [Shared Database Config](Shared-Database-Config).
 
