@@ -66,6 +66,42 @@ The SQL is always DuckDB SQL, even when every table is in PostgreSQL. A lookup c
 
 Rows are lists of columns. Values come through as JSON values: dates and times become ISO strings, and decimals become numbers.
 
+### Catalog examples
+
+The catalog can live wherever is convenient; only the `database` entry for it changes.
+
+```yaml
+database:
+  # a PostgreSQL table (see PostgreSQL for connections)
+  connections:
+    core: {host: db.example.com, dbname: catalog, user: readonly, password: env:DB_PASSWORD}
+  runs_pg: {connection: core, table: public.model_runs}
+  # a Parquet file (local, s3://, gs://, az://, https://)
+  runs_parquet: {uri: s3://my-bucket/catalog/model_runs.parquet, region: us-west-2}
+  # a CSV file: easy to edit by hand. A relative path is relative to where api-dock starts
+  runs_csv: local_catalog/model_runs.csv
+
+lookups:
+  model_runs:
+    sql: |
+      SELECT name, version, description, detections_uri, revisions_uri,
+             replace(name, '-', '_') || '_' || replace(version, '.', 'p') AS schema
+      FROM [[runs_pg]]                  -- or [[runs_parquet]], [[runs_csv]]
+      WHERE published
+    allow: ["s3://my-bucket/runs/"]
+
+  # the same rows from an HTTP API
+  deployments:
+    url: https://deploy.example.com/api
+    path: runs
+    params: {published: "true"}
+    headers: {Authorization: "env:DEPLOY_TOKEN"}
+    rows: data.runs
+    allow: ["s3://my-bucket/runs/"]
+```
+
+The `schema` expression builds a valid schema name from the name and version (`birdnet-bullfrog` 2.4v0.5 becomes `birdnet_bullfrog_2p4v0p5`). You can store schema names in the catalog instead if you want to choose them.
+
 ## Using rows
 
 ### `from:` entries
@@ -181,7 +217,7 @@ settings:
 
 | Request | Result |
 |---|---|
-| `GET /admin/lookups` | Each lookup's status: rows, `fetched_at`, `attempted_at`, `next_refresh` (epoch seconds) and the last `error` |
+| `GET /admin/lookups` | Each lookup's status: `rows` (count), `fetched_at`, `attempted_at`, `next_refresh` (Unix epoch seconds) and the last `error` (null when the last run succeeded) |
 | `POST /admin/lookups` | Refresh every lookup. Returns `refreshed`, `failed` (lookup → message), `rejected` (why the new rows were refused, or null) and the new status |
 | `POST /admin/lookups?name=model_runs&name=other` | Refresh only these |
 
