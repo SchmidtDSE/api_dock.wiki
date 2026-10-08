@@ -71,15 +71,15 @@ GET /db/users
 # SQL: SELECT * FROM users WHERE height < 200
 ```
 
-- Fragments are added in list order, at the **end of the base SQL**. So the base SQL must not end in `ORDER BY`, `GROUP BY` or `LIMIT`; put those in `sql_append`.
-- The first fragment starts with ` AND ` if the word `WHERE` appears **anywhere** in the base SQL, CTEs and subqueries included, and with ` WHERE ` otherwise. A base query whose only `WHERE` is inside a CTE or subquery therefore gets `AND ...` with no `WHERE` in the outer query:
+- Fragments are added in list order to the base query's **top-level** `WHERE`. Each fragment is parenthesized and joined with `AND`, and the base query's own condition is parenthesized, so `WHERE a = 1 OR b = 2` plus `?c=3` becomes `WHERE (a = 1 OR b = 2) AND (c = ?)`. A base query without a top-level `WHERE` gets one.
+- "Top-level" means outside strings, comments, CTEs and subqueries, so a `WHERE` inside a CTE is left alone and the outer query gets its own:
 
   ```
   WITH x AS (SELECT * FROM [[users]] WHERE a = 1) SELECT * FROM x
-  # with ?b=2 becomes: ... SELECT * FROM x AND b = ?     (invalid)
+  # with ?b=2: WITH x AS (... WHERE a = 1) SELECT * FROM x WHERE (b = ?)
   ```
-
-  Keep the outer query's `WHERE` as the last clause of the base SQL, or give the outer query `WHERE 1=1` so fragments attach to it: `... SELECT * FROM x WHERE 1=1`.
+- The condition goes before a trailing `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` or `OFFSET` in the base query. Still, put clauses that query params control (sorting, paging) in `sql_append`; those are added at the end.
+- Before api_dock 0.10.0, fragments were appended to the end of the base SQL, starting with ` AND ` whenever the word `WHERE` appeared anywhere in it (even in a CTE or a file path), and without parentheses.
 - A fragment can use any variable: its own value, other query values, path variables, `default`s, and `{{cookies.<name>}}`.
 - Fragments can use `[[table]]` references, such as `"[[detections]].confidence >= {{confidence}}"` (quote the YAML value when it starts with `[[`).
 - Write variables without quotes, and build patterns with `||` (see [How values reach the database](SQL-Database-Support#how-values-reach-the-database)).
@@ -134,7 +134,7 @@ GET /db/users?limit=20&offset=40
 ```
 
 - A clause is added when its param is in the URL, or always when it has a `default`.
-- `sql_append` values (column names, `ASC`/`DESC`, numbers) can't be bound, so they are written into the SQL text. Each value may contain only letters, digits, spaces and `_ . , ( ) -`, and must not contain `--`. Anything else (including an empty value) gives a 500 `SQL query error`.
+- `sql_append` values can't be bound, so they are written into the SQL text after a check. A value must be a non-negative integer (`10`), or a comma-separated list of column names, optionally qualified and each optionally followed by `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` (`confidence`, `d.start_time DESC`, `a, b DESC`). Anything else (parentheses, quotes, operators, comments, an empty value) gives a 500 `SQL query error`. (Before 0.10.0 parentheses and `-` were allowed.)
 - A param with `sql_append` doesn't also add its `sql`; use one or the other.
 - A [Conditional SQL](Conditional-SQL) branch's own `sql_append` (such as a `GROUP BY`) comes before these clauses.
 
@@ -230,7 +230,7 @@ For choosing a different *base* query by value (for example a `COUNT(*) ... GROU
 
 ### `action`
 
-`action` passes the startup check but isn't implemented. On a param it does nothing; in a `conditional` branch it returns a placeholder body that echoes the request's parameters. Don't use it.
+`action` isn't implemented. Since api_dock 0.10.0 a config that uses it (on a param or in a `conditional` branch) stops startup with a message naming the param. Earlier versions accepted it, and a `conditional` branch with `action` echoed the request's parameters back.
 
 ## Processing order
 
