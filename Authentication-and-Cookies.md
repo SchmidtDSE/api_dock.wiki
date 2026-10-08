@@ -115,7 +115,7 @@ Use exactly one of these keys. Two source keys in the same config is an error.
 | `aws_secret_name` (+ `aws_region`, default `us-west-2`) | AWS Secrets Manager | secret may be plain text, a JSON string, a JSON list, or a JSON object (its values are the tokens). `encrypted` is ignored |
 | `aws_tokens` (+ optional `aws_key_id`, `aws_region` default `us-west-2`) | list of AWS KMS ciphertexts | each item is decrypted with KMS when the provider is built |
 | `aws_tokens_file` (+ optional `aws_key_id`, `aws_region`) | text file of AWS KMS ciphertexts, one per line | blank lines and `#` comments skipped (works since 0.10.0) |
-| `gcp_project_id` + `gcp_secret_name` (+ `gcp_version`, default `latest`) | GCP Secret Manager | same formats as AWS Secrets Manager. Needs `pip install google-cloud-secret-manager` |
+| `gcp_project_id` + `gcp_secret_name` (+ `gcp_version`, default `latest`) | GCP Secret Manager | same formats as AWS Secrets Manager. Needs `pip install 'api-dock[gcp]'` (or `google-cloud-secret-manager`) |
 
 Things to know:
 
@@ -130,8 +130,8 @@ Things to know:
 
 | `method` | Other keys | Key comes from |
 |---|---|---|
-| `local_key` (default) | `key_file` (default `.api_dock_key`) | the key file, or if that file doesn't exist, the `API_DOCK_ENCRYPTION_KEY` environment variable |
-| `env_key` | `key_env` (default `API_DOCK_ENCRYPTION_KEY`) | that environment variable |
+| `local_key` (default) | `key_file` (default `.api_dock_key`) | the key file. Only when `key_file` isn't set and `.api_dock_key` doesn't exist is the `API_DOCK_ENCRYPTION_KEY` environment variable used; a `key_file` you set must exist (since 0.10.0; before, a missing file silently fell back to the variable) |
+| `env_key` | `key_env` (default `API_DOCK_ENCRYPTION_KEY`) | that environment variable only |
 | `aws_kms` | `key_id`, `region` (default `us-east-1`) | AWS KMS |
 | `gcp_secrets` | `project_id` | the configured value is treated as a secret **name** and its latest version is fetched |
 
