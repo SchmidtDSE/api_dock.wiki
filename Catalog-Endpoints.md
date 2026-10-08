@@ -22,7 +22,7 @@ GET /sources          # databases, then remotes
 
 ## What a listing contains
 
-- One row per name and version. Versions are the version file names (or slug versions), so semver like `0.5.0` is kept as written. `latest` is not listed.
+- One row per name and version. Versions are the version file names (or inline versions from `slugs` and `remotes/config.yaml`), sorted lowest first, so semver like `0.5.0` is kept as written. `latest` is not listed.
 - Unversioned remotes and databases get one row with `"version": null` (or just the name in string form).
 - `/sources` lists databases first, then remotes. Within each, names follow the order of the main config, and versions are sorted as strings.
 - Remote names are the `name` from each remote file, the same names used in URLs.
