@@ -104,6 +104,8 @@ The engine decides the SQL dialect. A route can check or force it with `engine: 
 
 A versioned database or remote is a folder of version files (`birdnet/2.4.yaml`). Versions can also be defined inline: database versions as **slugs** in `databases/config.yaml`, remotes in `remotes/config.yaml`. Files and inline versions combine, and a file wins when both define the same version. `latest` resolves to the highest version, comparing numbers as numbers (`0.10` beats `0.9`). See [Versioning](Versioning).
 
+**Lookups** generate versions instead of you writing them: a lookup is a query (over your tables or an HTTP API) that API Dock runs at startup and on a schedule, and a `from:` entry turns each of its rows into a database/version or remote version. See [Lookups](Lookups).
+
 ## Checked at startup, read per request
 
 When the server starts, API Dock checks every database and version as requests will see them, including shared routes. It checks route shapes, variables inside quotes or comments, table references and unions that don't resolve, `source_columns`, PostgreSQL connections, and each route's engine. A bad config stops startup with a message naming the database, version and route. See [SQL Database Support](SQL-Database-Support#startup-checks).
@@ -121,5 +123,6 @@ When the server starts, API Dock checks every database and version as requests w
 | union | `[[*.t]]`, `[[*!.t]]`, `[[group.t]]`: one table read from several schemas |
 | slug | A database/version defined inline in the shared database config |
 | inline remote | A remote (and its versions) defined in `remotes/config.yaml` |
+| lookup | A query API Dock runs itself; its rows generate config (`from:`) or fill values (`{{lookup.name.column}}`) |
 | connection | A named PostgreSQL connection (one pool per connection) |
 | engine | DuckDB or PostgreSQL: where a route's SQL runs |
