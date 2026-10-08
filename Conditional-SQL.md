@@ -153,7 +153,7 @@ The chosen node is a normal base query:
 
 1. [Query params](Query-Parameters) that return early (`response`, `conditional` responses, `required`) are checked first.
 2. The rules choose the base SQL and any branch `sql_append`.
-3. Query param `sql` fragments are added as the WHERE clause (at the end of the base SQL, so keep `GROUP BY`/`ORDER BY` in the branch's `sql_append`, not in its `sql`).
+3. Query param `sql` fragments join the base query's top-level WHERE (before a trailing `GROUP BY`/`ORDER BY` in it; see [Query Parameters](Query-Parameters#sql-filters)). Keeping `GROUP BY`/`ORDER BY` in the branch's `sql_append` still reads most clearly.
 4. The branch's `sql_append` clauses come next, then the query params' `sql_append` clauses.
 
 Branch `sql` is checked like any route SQL: `{{variables}}` are bound values, and a branch can be a `"[[named_query]]"`. Branch `sql_append` follows the same rules as query param `sql_append`: values written into it must pass the allowed-character check (see [How values reach the database](SQL-Database-Support#how-values-reach-the-database)). Startup checks cover every branch.
