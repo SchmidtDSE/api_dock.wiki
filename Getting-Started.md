@@ -43,7 +43,7 @@ api_dock_config/
 
 The example files point at placeholder addresses (`https://api.example.com`, `s3://your-bucket/...`) and contain commented-out examples of most features. Replace or delete them before you use the server.
 
-`init` stops with an error if `api_dock_config/` already has `.yaml` files at its top level. `--force` lets it continue, but it still only adds files that are missing; it never overwrites an existing file.
+`init` stops with an error if `api_dock_config/` already has `.yaml` files at its top level. `--force` runs it anyway and replaces existing files with the example's (since api_dock 0.10.0; before, it only added missing files). Every example file is copied, keeping its folders.
 
 ## A first remote
 
@@ -152,7 +152,7 @@ curl http://localhost:8000/httpbin/get
 | Command | What it does |
 |---|---|
 | `api-dock` | Lists the configs in `api_dock_config/` and the bundled examples, plus the commands |
-| `api-dock init [--force/-f]` | Creates `api_dock_config/` with `remotes/` and `databases/` and copies the example files (never overwrites) |
+| `api-dock init [--force/-f]` | Creates `api_dock_config/` and copies the example files; `--force` replaces existing ones |
 | `api-dock start [CONFIG_NAME]` | Starts the server with `api_dock_config/<CONFIG_NAME>.yaml` (default `config`) |
 | `api-dock describe [CONFIG_NAME]` | Prints the config's name, description, authors, remotes, databases (tables and route SQL) and endpoints |
 | `api-dock generate-key` | Writes a new local encryption key file with permissions 600 |
@@ -171,7 +171,7 @@ curl http://localhost:8000/httpbin/get
 
 `CONFIG_NAME` may include or omit `.yaml`. If `api_dock_config/<CONFIG_NAME>.yaml` doesn't exist, `start` and `describe` fall back to the bundled example config of that name. See [Configuration](Configuration#multiple-configs).
 
-`describe` limitations: it prints route SQL as written (it does not expand `[[...]]` references), reads database files from `api_dock_config/databases/`, and prints an error line for versioned databases.
+`describe` builds the API the way `start` does (running lookups and the startup checks, so a bad config is reported), then prints every remote/version with its URL and every database/version with its schema, its own tables and each route's SQL with `[[...]]` references expanded (`?` marks a bound request value; query-param filters aren't shown). Before api_dock 0.10.0 it printed SQL as written and failed on versioned databases.
 
 `generate-key` options: `--output/-o` (default `.api_dock_key`) and `--force/-f` to overwrite an existing key file.
 
