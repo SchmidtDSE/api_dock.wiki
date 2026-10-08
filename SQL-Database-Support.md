@@ -129,7 +129,7 @@ Rules:
 - **Don't add an alias after an unqualified reference.** `FROM [[users]]` already ends in `AS users`, so `FROM [[users]] u` is invalid SQL. Refer to the table as `users` (or `[[users]]`).
 - A qualified `[[schema.table]]` has no alias, so you may add one: `FROM [[birdnet_2p4.detections]] d`.
 - A union reference must be given an alias: `FROM [[*.detections]] detections`. See [Cross-Schema Queries](Cross-Schema-Queries).
-- A reference counts as "after `FROM` / `JOIN`" when the word `FROM` or `JOIN` appears in the 20 characters before it. In a short clause such as `FROM [[a]] JOIN [[b]] ON [[a]].id = [[b]].id`, the `[[a]]` after `ON` is also expanded as a table source and the query fails. Outside `FROM`/`JOIN` the reference only becomes the table name anyway, so write the name directly there: `FROM [[a]] JOIN [[b]] ON a.id = b.id`.
+- A reference is a table source when it directly follows `FROM` or `JOIN` (any whitespace, or an opening parenthesis, in between), or follows a comma in a `FROM` list. Everywhere else it becomes the table name, so `FROM [[a]] JOIN [[b]] ON [[a]].id = [[b]].id` works. (Before 0.10.0 a reference counted as a table source whenever `FROM` or `JOIN` appeared in the 20 characters before it, which broke short clauses like that one.)
 
 An unqualified name is looked up first in the version's `tables`, then in its `schema`, then in the shared global tables. See [Shared Database Config](Shared-Database-Config).
 
@@ -195,7 +195,7 @@ Because values are sent separately, **write variables without quotes**:
 - A variable can't be a column name (`"{{column}}"`), and can't be inside a SQL comment.
 - A template can't end inside a `--` comment, because API Dock appends WHERE conditions and `sql_append` clauses on the same line. Put the comment on its own line or use `/* */`.
 
-`sql_append` is the exception. Its values are column names, `ASC`/`DESC` or numbers, which can't be sent as bound values, so they are written into the SQL text. Each value may contain only letters, digits, spaces and `_ . , ( ) -`, and must not contain `--`. Any other value gives a 500 `SQL query error`. The same check applies to the `sql_append` of a [Conditional SQL](Conditional-SQL) branch.
+`sql_append` is the exception. Its values are column names, `ASC`/`DESC` or numbers, which can't be sent as bound values, so they are written into the SQL text. A value must be a non-negative integer or a comma-separated list of column names (optionally qualified, each optionally followed by `ASC`/`DESC` and `NULLS FIRST`/`LAST`); see [Query Parameters](Query-Parameters#sql_append-sorting-and-paging). Any other value gives a 500 `SQL query error`. The same check applies to the `sql_append` of a [Conditional SQL](Conditional-SQL) branch.
 
 ## Startup checks
 
@@ -256,7 +256,6 @@ Authentication failures return the status and body set in the database's `authen
   ```
 
   In a real deployment this cut a histogram query's memory use about 10x compared with `COUNT(DISTINCT detections.id)` over the joined rows.
-- **Put `ORDER BY`, `GROUP BY` and `LIMIT` in `sql_append`**, not at the end of the base SQL. Query param filters are appended to the end of the base SQL, so a base query ending in `ORDER BY` or `LIMIT` breaks as soon as a filter is added. `sql_append` clauses are placed after the filters. See [Query Parameters](Query-Parameters).
-- Filters start with ` AND ` if the base SQL contains the word `WHERE` anywhere (CTEs and subqueries included), and with ` WHERE ` otherwise. If the only `WHERE` is inside a CTE or subquery, give the outer query `WHERE 1=1`; see [Query Parameters](Query-Parameters#sql-filters).
+- **Prefer `sql_append` for `ORDER BY`, `GROUP BY` and `LIMIT`** that query params control. Query param filters join the base query's top-level `WHERE` and go before a trailing `GROUP BY` / `ORDER BY` / `LIMIT` in the base SQL (since 0.10.0; earlier versions appended them to the end, which broke such queries). `sql_append` clauses are added at the end. See [Query Parameters](Query-Parameters#sql-filters).
 - Queries run in worker threads, each on its own in-memory DuckDB connection. On small servers, set DuckDB's `memory_limit` and `threads` and cap concurrent queries with `max_concurrent_queries` under `settings.duckdb`; see [Configuration](Configuration).
 - Use Parquet, and globs (`**/*.parquet`) for partitioned data.
