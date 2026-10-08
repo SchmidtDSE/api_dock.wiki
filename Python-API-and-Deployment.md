@@ -83,7 +83,8 @@ Every `map_*` method returns an `api_dock.types.ProxyResponse`:
 | `status_code` | from the upstream, or from API Dock (`403`, `404`, `500`, `502`, `503`, ...) |
 | `content` | body bytes (never `None`) |
 | `content_type` | e.g. `application/json` |
-| `headers` | upstream headers safe to forward (hop-by-hop, `Content-Type`, `Content-Length` and `Content-Encoding` removed) |
+| `headers` | upstream headers safe to forward (hop-by-hop, `Content-Type`, `Content-Length` and `Content-Encoding` removed; `Set-Cookie` is in `set_cookies`) |
+| `set_cookies` | the upstream's `Set-Cookie` values, one per cookie (send each as its own header). Since 0.10.0 |
 | `error_message` | set only for API Dock's own errors. Upstream 4xx/5xx leave it `None` |
 
 Return it as-is. Don't re-parse the body.
@@ -121,6 +122,8 @@ def api_dock_view(request, name, path=""):
                             content_type=resp.content_type)
     for key, value in resp.headers.items():
         response[key] = value
+    for cookie in resp.set_cookies:
+        response.cookies.load(cookie)   # Django sends one Set-Cookie per cookie
     return response
 ```
 
