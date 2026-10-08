@@ -19,12 +19,12 @@ url: https://remote.api.com
 
 ## Remote config files
 
-Each entry under `remotes:` in the main config names a file in `remotes/`, next to the main config file:
+Each entry under `remotes:` in the main config names a file in `remotes/`, next to the main config file, or an entry in `remotes/config.yaml` (see [below](#defining-remotes-in-remotesconfigyaml)):
 
-| Main config entry | File(s) read |
+| Main config entry | Config read |
 |---|---|
-| `- service1` | `remotes/service1.yaml` |
-| `- versioned_service` | every `remotes/versioned_service/<version>.yaml` (when the directory exists) |
+| `- service1` | `remotes/service1.yaml`, or `service1` in `remotes/config.yaml` |
+| `- versioned_service` | every `remotes/versioned_service/<version>.yaml`, plus the versions of `versioned_service` in `remotes/config.yaml` |
 
 The URL slug is the file's `name:` (it falls back to the entry name if the file can't be read). For versioned remotes the version is the first path segment (`/versioned_service/1.0/...` or `/versioned_service/latest/...`). See [Versioning](Versioning).
 
@@ -38,7 +38,45 @@ The URL slug is the file's `name:` (it falls back to the entry name if the file 
 | `query_params` | no | Which query parameters are forwarded (see [Query parameters](#query-parameters)) |
 | `cookies` | no | Which client cookies to forward, and cookies to inject (see [Authentication and Cookies](Authentication-and-Cookies)) |
 
-The main config is read once at startup, so adding a remote to it needs a restart. Remote files are read again on every request, so edits to them take effect right away.
+The main config is read once at startup, so adding a remote to it needs a restart. Remote files and `remotes/config.yaml` are read again on every request, so edits to them take effect right away.
+
+### Defining remotes in `remotes/config.yaml`
+
+Instead of one file per remote, remotes can be defined in one shared file. Each key under `remotes` is a remote name, and its value holds the same keys as a remote file:
+
+```yaml
+# api_dock_config/remotes/config.yaml
+remotes:
+  weather:                            # unversioned: /weather/...
+    url: https://api.weather.example.com
+    restricted:
+      - route: "*"
+        method: delete
+  core:                               # one version: /core/0.5.0/... and /core/latest/...
+    version: "0.5.0"
+    url: https://api.example.com
+  wolf:                               # several versions; other keys are defaults
+    description: Wolves API
+    versions:
+      - version: "1.0"
+        url: https://api.wolves.example.com
+      - version: "0.1"
+        url: https://beta.api.wolves.example.com
+```
+
+```yaml
+# api_dock_config/config.yaml
+remotes:
+  - weather
+  - core
+  - wolf
+```
+
+- The key is the URL name, so entries don't need a `name:`.
+- A remote file wins over an entry with the same name, and a version file (`remotes/wolf/1.0.yaml`) wins over the same inline version. Other versions from both places are combined. See [Versioning](Versioning#defining-versions).
+- Entries are served only when listed in the main config's `remotes:`.
+- Startup fails if the file is malformed or a listed entry has no `url`.
+- `config` is reserved: don't name a remote file `remotes/config.yaml`.
 
 ## How a request is forwarded
 
