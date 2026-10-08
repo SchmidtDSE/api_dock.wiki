@@ -158,6 +158,7 @@ curl http://localhost:8000/httpbin/get
 | `api-dock generate-key` | Writes a new local encryption key file with permissions 600 |
 | `api-dock encrypt PLAINTEXT` | Encrypts a value for use in a config file |
 | `api-dock decrypt CIPHERTEXT` | Decrypts a value (for testing) |
+| `api-dock lookups [CONFIG_NAME]` | Runs the config's [lookups](Lookups) and prints their rows; with `--url` shows or `--refresh`es them on a running server |
 
 `start` options:
 
