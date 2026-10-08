@@ -90,7 +90,7 @@ The storage backend comes from the URI prefix: `s3://` (or `s3a://`), `gs://`, `
 | `region` | S3 | AWS region. Defaults to `AWS_DEFAULT_REGION` or `AWS_REGION`; without one, DuckDB detects it (which can cause redirects). |
 | `public` | S3 | `true`: try anonymous access first, then fall back to the AWS credential chain. |
 | `public` | GCS | `true`: read without credentials. |
-| `service_account` | GCS | Path to a service account JSON file (overrides `GOOGLE_APPLICATION_CREDENTIALS`). |
+| `service_account` | GCS | Path to a service account JSON file. DuckDB reads it from the process-wide `GOOGLE_APPLICATION_CREDENTIALS`, so it's set only if that variable is unset, and one server uses one service account (a different one on another table is ignored with a warning). |
 | `key_id`, `secret` | GCS | HMAC key pair. Without them, the GCS credential chain is used. |
 | `endpoint` | GCS | Custom endpoint, used with `key_id`/`secret`. |
 | `bearer_token` | HTTP(S) | Sent as `Authorization: Bearer <token>`. |
