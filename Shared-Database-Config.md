@@ -290,7 +290,8 @@ Entry forms:
 Rules:
 - An empty or missing list means no restriction.
 - An item is added only if it passes the top-level lists **and** its own `include`/`exclude`. Inclusion lists are checked first; exclusion lists then remove matches.
-- Versions compare numerically when both sides are numbers, so `4`, `4.0` and `"4.0"` match. Otherwise they compare as text.
+- Versions compare part by part, numbers as numbers and ignoring trailing `.0` parts, so `4`, `4.0` and `"4.0"` match while `1.10` and `1.1` don't (since 0.10.0).
+- With names that contain `/`, string entries are compared with each database's full name (since 0.11.0): for `birdnet/2.4/bullfrog`, `'birdnet/2.4/bullfrog'` means every version and `'birdnet/2.4/bullfrog/0.5'` version 0.5, while `'birdnet/2.4'` means `birdnet` version 2.4 and doesn't name the nested database.
 - `latest` in a URL is resolved to a real version before matching.
 - An entry without a slug is an error.
 - `include` and `exclude` are removed from an item before it is merged.
