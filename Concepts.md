@@ -26,7 +26,7 @@ flowchart LR
 /<name>/<version or latest>/<route path>?<query params>
 ```
 
-- `<name>` is a remote or database listed in the main config (`remotes:` / `databases:`).
+- `<name>` is a remote or database: listed in the main config (`remotes:` / `databases:`), or found in the config folder when there's no list. Names may contain `/` (`birdnet/2.4/bullfrog`); a request goes to the longest name its path starts with. See [Configuration](Configuration#remote-and-database-names).
 - `<version>` appears only for versioned remotes and databases; `latest` picks the highest, by rules described in [Versioning](Versioning).
 - `<route path>` matches a route in that remote or database config; `{{name}}` segments become path parameters.
 - Query parameters become filters, sorting, limits and so on, but only those a route declares. See [Query Parameters](Query-Parameters).
