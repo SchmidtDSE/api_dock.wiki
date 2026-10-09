@@ -237,7 +237,7 @@ Errors are JSON, usually `{"error": "<message>"}`.
 | 400 | A [Conditional SQL](Conditional-SQL) rule list matched nothing (`"No matching query configuration for the given parameters"`), or a `required` query param is missing. Both can be customized. |
 | 404 | Unknown database, version, or route (`"Route 'x' not found in database 'db'"`). |
 | 500 `SQL query error` | The SQL couldn't be built: unknown table or named query, a variable with no value, or an `sql_append` value that fails the character check. |
-| 400 `Invalid value for a query parameter` | A request value can't be converted to the type it's compared with, e.g. `?age=abc` for an integer column or a timestamp for a number column. `detail` has the database's message (value and type, no SQL). Since 0.10.1; before, this was a 500. |
+| 400 `Invalid value for a query parameter` | A request value can't be converted to the type it's compared with, e.g. `?age=abc` for an integer column or a timestamp for a number column. `detail` has the database's message (value and type, no SQL). Since 0.11.0; before, this was a 500. |
 | 500 `Database query error` | The database rejected the query (bad SQL, unknown column, bad data in a table, a permission error). |
 | 503 `Database unavailable` | A PostgreSQL connection can't be reached. See [PostgreSQL](PostgreSQL). |
 
