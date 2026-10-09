@@ -81,7 +81,7 @@ Choosing the engine is a config lookup; it needs no database round trip.
 
 - `[[table]]` is written as quoted names: `"public"."recordings" AS "recordings"` after FROM/JOIN, `"recordings"` elsewhere. `[[schema.table]]` gets no alias, so `FROM [[core_v1.recordings]] r` works.
 - Write `%` as usual: API Dock doubles it for psycopg (`LIKE '%' || {{q}} || '%'`).
-- Values are bound parameters, sent as text and converted by PostgreSQL to the column's type. A value that can't be converted returns `400 Invalid value for a query parameter` (since 0.10.1; before, `500`).
+- Values are bound parameters, sent as text and converted by PostgreSQL to the column's type. A value that can't be converted returns `400 Invalid value for a query parameter` (since 0.11.0; before, `500`).
 
 ## Safety
 
