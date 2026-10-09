@@ -81,7 +81,7 @@ Choosing the engine is a config lookup; it needs no database round trip.
 
 - `[[table]]` is written as quoted names: `"public"."recordings" AS "recordings"` after FROM/JOIN, `"recordings"` elsewhere. `[[schema.table]]` gets no alias, so `FROM [[core_v1.recordings]] r` works.
 - Write `%` as usual: API Dock doubles it for psycopg (`LIKE '%' || {{q}} || '%'`).
-- Values are bound parameters, sent as text and converted by PostgreSQL to the column's type. A value that can't be converted returns `500 Database query error`.
+- Values are bound parameters, sent as text and converted by PostgreSQL to the column's type. A value that can't be converted returns `400 Invalid value for a query parameter` (since 0.10.1; before, `500`).
 
 ## Safety
 
@@ -91,7 +91,8 @@ Every connection (native or attached) uses read-only transactions, the statement
 
 - PostgreSQL types become JSON: dates/times as ISO strings (times with a zone in UTC), numerics as numbers (floats, which may lose precision), UUIDs and network addresses as strings, intervals as seconds, bytes as base64 text, arrays as lists, JSON/JSONB as JSON.
 - `503 Database unavailable`: the database can't be reached, no connection is free within `pool.timeout`, `pool.max_waiting` requests are already waiting, or (on DuckDB routes) a connection can't be attached. Queries are never retried.
-- `500 Database query error`: invalid SQL, a value of the wrong type, a permission error, or a query over the statement timeout.
+- `400 Invalid value for a query parameter`: a request value can't be read as its column's type (invalid number or date, out of range).
+- `500 Database query error`: invalid SQL, a permission error, or a query over the statement timeout.
 
 ## Startup and lifecycle
 
